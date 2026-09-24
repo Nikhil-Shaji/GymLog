@@ -88,7 +88,7 @@ object SeedData {
     )
 
     val sampleRoutine = RoutineEntity(
-        id = 1,
+        id = 0,
         name = "Full Body Starter",
         description = "A balanced full-body workout routine suitable for progressive overload.",
         createdAt = System.currentTimeMillis()
