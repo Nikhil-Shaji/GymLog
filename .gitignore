@@ -1,0 +1,23 @@
+# Media files in folder
+*.JPG
+*.jpg
+*.MP4
+*.mp4
+*.MOV
+*.mov
+*.png
+*.jpeg
+
+# Gradle & Build
+.gradle/
+build/
+app/build/
+*.iml
+.idea/
+local.properties
+.DS_Store
+
+# Generated release keystore / passwords
+/release/KEYSTORE_INFO.txt
+/release/*.keystore
+/release/*.jks
