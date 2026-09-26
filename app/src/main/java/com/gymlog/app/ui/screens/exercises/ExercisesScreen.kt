@@ -1,7 +1,9 @@
 package com.gymlog.app.ui.screens.exercises
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,42 +12,37 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -55,15 +52,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gymlog.app.data.local.entities.ExerciseEntity
 import com.gymlog.app.domain.model.Equipment
 import com.gymlog.app.domain.model.MuscleGroup
 import com.gymlog.app.ui.components.EmptyState
+import com.gymlog.app.ui.components.IosGroupedCard
+import com.gymlog.app.ui.components.IosLargeTitleHeader
+import com.gymlog.app.ui.components.IosPillButton
+import com.gymlog.app.ui.components.IosSearchBar
 import com.gymlog.app.ui.components.LoadingState
 import com.gymlog.app.ui.components.SafeIntegerInputField
+import com.gymlog.app.ui.theme.IosBlueDark
+import com.gymlog.app.ui.theme.IosGreenDark
+import com.gymlog.app.ui.theme.IosRedDark
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExercisesScreen(
     viewModel: ExercisesViewModel,
@@ -74,80 +84,74 @@ fun ExercisesScreen(
     var editingExercise by remember { mutableStateOf<ExerciseEntity?>(null) }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Exercise Library") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                actions = {
-                    IconButton(onClick = { viewModel.toggleShowArchived() }) {
-                        Icon(
-                            imageVector = if (uiState.showArchived) Icons.Default.Unarchive else Icons.Default.Archive,
-                            contentDescription = "Toggle Archived",
-                            tint = if (uiState.showArchived) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Custom Exercise")
-            }
-        }
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Search Input
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = { viewModel.onSearchQueryChange(it) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("Search exercises...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (uiState.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onSearchQueryChange("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Clear")
+            // Apple Large Title Header with Action Buttons
+            Spacer(modifier = Modifier.height(12.dp))
+            IosLargeTitleHeader(
+                title = "Exercises",
+                subtitle = "${uiState.exercises.size} movements available",
+                action = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { viewModel.toggleShowArchived() }) {
+                            Icon(
+                                imageVector = if (uiState.showArchived) Icons.Default.Unarchive else Icons.Default.Archive,
+                                contentDescription = "Toggle Archived",
+                                tint = if (uiState.showArchived) IosBlueDark else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { showAddDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Add Exercise",
+                                tint = IosGreenDark,
+                                modifier = Modifier.size(26.dp)
+                            )
                         }
                     }
-                },
-                singleLine = true
+                }
             )
 
-            // Muscle Group Filters
+            // Apple HIG Search Bar
+            IosSearchBar(
+                query = uiState.searchQuery,
+                onQueryChange = { viewModel.onSearchQueryChange(it) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+
+            // Muscle Group Filters (Apple HIG Pills)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChip(
-                    selected = uiState.selectedMuscleGroup == null,
-                    onClick = { viewModel.onMuscleGroupSelect(null) },
-                    label = { Text("All") }
+                IosFilterPill(
+                    label = "All",
+                    isSelected = uiState.selectedMuscleGroup == null,
+                    onClick = { viewModel.onMuscleGroupSelect(null) }
                 )
                 MuscleGroup.entries.forEach { group ->
-                    FilterChip(
-                        selected = uiState.selectedMuscleGroup == group,
+                    IosFilterPill(
+                        label = group.displayName,
+                        isSelected = uiState.selectedMuscleGroup == group,
                         onClick = {
                             viewModel.onMuscleGroupSelect(if (uiState.selectedMuscleGroup == group) null else group)
-                        },
-                        label = { Text(group.displayName) }
+                        }
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(6.dp))
 
             if (uiState.isLoading) {
                 LoadingState(message = "Loading exercises...")
@@ -170,30 +174,38 @@ fun ExercisesScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    item { Spacer(modifier = Modifier.height(4.dp)) }
-                    items(uiState.exercises, key = { it.id }) { exercise ->
-                        ExerciseItemCard(
-                            exercise = exercise,
-                            onClick = { onExerciseClick(exercise.id) },
-                            onEdit = { editingExercise = exercise },
-                            onToggleArchive = { viewModel.toggleArchive(exercise) },
-                            onDelete = { viewModel.deleteCustomExercise(exercise.id) }
-                        )
+                    item { Spacer(modifier = Modifier.height(2.dp)) }
+
+                    // Render exercises as an Inset Grouped list
+                    item {
+                        IosGroupedCard {
+                            uiState.exercises.forEachIndexed { index, exercise ->
+                                ExerciseIosListRow(
+                                    exercise = exercise,
+                                    showDivider = index < uiState.exercises.size - 1,
+                                    onClick = { onExerciseClick(exercise.id) },
+                                    onEdit = { editingExercise = exercise },
+                                    onToggleArchive = { viewModel.toggleArchive(exercise) },
+                                    onDelete = { viewModel.deleteCustomExercise(exercise.id) }
+                                )
+                            }
+                        }
                     }
-                    item { Spacer(modifier = Modifier.height(80.dp)) } // FAB clearance
+
+                    item { Spacer(modifier = Modifier.height(28.dp)) }
                 }
             }
         }
     }
 
     if (showAddDialog) {
-        ExerciseDialog(
-            title = "Add Custom Exercise",
+        IosExerciseDialog(
+            title = "New Custom Exercise",
             initialName = "",
             initialMuscle = MuscleGroup.CHEST,
-            initialEquipment = Equipment.DUMBBELL,
+            initialEquipment = Equipment.BARBELL,
             initialRestSeconds = 90,
             onDismiss = { showAddDialog = false },
             onConfirm = { name, muscle, equipment, rest ->
@@ -204,7 +216,7 @@ fun ExercisesScreen(
     }
 
     editingExercise?.let { exercise ->
-        ExerciseDialog(
+        IosExerciseDialog(
             title = "Edit Exercise",
             initialName = exercise.name,
             initialMuscle = MuscleGroup.fromString(exercise.muscleGroup),
@@ -226,75 +238,115 @@ fun ExercisesScreen(
     }
 }
 
+/**
+ * Apple HIG Filter Pill.
+ */
 @Composable
-fun ExerciseItemCard(
+fun IosFilterPill(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+
+    Box(
+        modifier = Modifier
+            .height(32.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (isSelected) IosGreenDark else MaterialTheme.colorScheme.outlineVariant
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
+            )
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            color = if (isSelected) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/**
+ * Row in the Inset Grouped Exercise List.
+ */
+@Composable
+fun ExerciseIosListRow(
     exercise: ExerciseEntity,
+    showDivider: Boolean,
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onToggleArchive: () -> Unit,
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
 
-    Card(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
+            )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = exercise.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (exercise.isArchived) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (exercise.isArchived) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Text(
-                            text = MuscleGroup.fromString(exercise.muscleGroup).displayName,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Text(
-                            text = Equipment.fromString(exercise.equipment).displayName,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
+                    Text(
+                        text = MuscleGroup.fromString(exercise.muscleGroup).displayName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = IosBlueDark
+                    )
+                    Text(
+                        text = "•",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                    )
+                    Text(
+                        text = Equipment.fromString(exercise.equipment).displayName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (exercise.isCustom) {
+                        Text(
+                            text = "•",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                        )
                         Text(
                             text = "Custom",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    if (exercise.isArchived) {
-                        Text(
-                            text = "Archived",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error
+                            fontWeight = FontWeight.SemiBold,
+                            color = IosGreenDark
                         )
                     }
                 }
@@ -302,7 +354,12 @@ fun ExerciseItemCard(
 
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Options")
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "Options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
                 DropdownMenu(
                     expanded = menuExpanded,
@@ -333,10 +390,8 @@ fun ExerciseItemCard(
                     )
                     if (exercise.isCustom) {
                         DropdownMenuItem(
-                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = {
-                                Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                            },
+                            text = { Text("Delete", color = IosRedDark) },
+                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = IosRedDark) },
                             onClick = {
                                 menuExpanded = false
                                 onDelete()
@@ -345,78 +400,148 @@ fun ExerciseItemCard(
                     }
                 }
             }
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        if (showDivider) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 16.dp),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outline
+            )
         }
     }
 }
 
+/**
+ * Apple HIG Custom Exercise Create / Edit Modal Dialog.
+ */
 @Composable
-fun ExerciseDialog(
+fun IosExerciseDialog(
     title: String,
     initialName: String,
     initialMuscle: MuscleGroup,
     initialEquipment: Equipment,
     initialRestSeconds: Int,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, muscle: MuscleGroup, equipment: Equipment, restSeconds: Int) -> Unit
+    onConfirm: (name: String, muscle: MuscleGroup, equipment: Equipment, rest: Int) -> Unit
 ) {
     var name by remember { mutableStateOf(initialName) }
     var selectedMuscle by remember { mutableStateOf(initialMuscle) }
     var selectedEquipment by remember { mutableStateOf(initialEquipment) }
-    var restSecondsStr by remember { mutableStateOf(initialRestSeconds.toString()) }
+    var restSecondsText by remember { mutableStateOf(initialRestSeconds.toString()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        shape = RoundedCornerShape(16.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .imePadding()
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Exercise Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                // Name Input
+                Text(
+                    text = "EXERCISE NAME",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    letterSpacing = 0.5.sp
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text("Muscle Group", style = MaterialTheme.typography.labelMedium)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                ) {
+                    BasicTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(IosBlueDark),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        decorationBox = { inner ->
+                            if (name.isEmpty()) {
+                                Text(
+                                    "e.g. Incline Dumbbell Press",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                )
+                            }
+                            inner()
+                        }
+                    )
+                }
+
+                // Muscle Group
+                Text(
+                    text = "TARGET MUSCLE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    letterSpacing = 0.5.sp
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     MuscleGroup.entries.forEach { group ->
-                        FilterChip(
-                            selected = selectedMuscle == group,
-                            onClick = { selectedMuscle = group },
-                            label = { Text(group.displayName) }
+                        IosFilterPill(
+                            label = group.displayName,
+                            isSelected = selectedMuscle == group,
+                            onClick = { selectedMuscle = group }
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-                Text("Equipment", style = MaterialTheme.typography.labelMedium)
+
+                // Equipment
+                Text(
+                    text = "EQUIPMENT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    letterSpacing = 0.5.sp
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Equipment.entries.forEach { eq ->
-                        FilterChip(
-                            selected = selectedEquipment == eq,
-                            onClick = { selectedEquipment = eq },
-                            label = { Text(eq.displayName) }
+                        IosFilterPill(
+                            label = eq.displayName,
+                            isSelected = selectedEquipment == eq,
+                            onClick = { selectedEquipment = eq }
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+
+                // Rest Timer (Seconds)
+                Text(
+                    text = "REST DURATION (SECONDS)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    letterSpacing = 0.5.sp
+                )
                 SafeIntegerInputField(
-                    value = restSecondsStr,
-                    onValueChange = { restSecondsStr = it },
-                    label = "Default Rest (seconds)",
+                    value = restSecondsText,
+                    onValueChange = { restSecondsText = it },
+                    placeholder = "90",
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -424,19 +549,28 @@ fun ExerciseDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val rest = restSecondsStr.toIntOrNull() ?: 90
                     if (name.isNotBlank()) {
+                        val rest = restSecondsText.toIntOrNull() ?: 90
                         onConfirm(name.trim(), selectedMuscle, selectedEquipment, rest)
                     }
                 },
                 enabled = name.isNotBlank()
             ) {
-                Text("Save")
+                Text(
+                    text = "Save",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (name.isNotBlank()) IosBlueDark else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(
+                    text = "Cancel",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     )

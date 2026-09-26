@@ -1,48 +1,64 @@
 package com.gymlog.app.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import com.gymlog.app.domain.model.ThemeMode
 
+
+// Apple HIG Dark Scheme (Pure AMOLED Black background for Redmi Note 10 Pro)
 private val DarkColorScheme = darkColorScheme(
-    primary = GymGreenPrimary,
-    onPrimary = GymGreenOnPrimary,
-    primaryContainer = GymGreenPrimaryContainer,
-    onPrimaryContainer = GymGreenOnPrimaryContainer,
-    background = DarkBackground,
-    onBackground = DarkOnBackground,
-    surface = DarkSurface,
-    onSurface = DarkOnSurface,
-    surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = DarkOnSurfaceVariant,
-    error = ErrorRed
+    primary = IosGreenDark,
+    onPrimary = Color.Black,
+    primaryContainer = IosDarkSecondaryBackground,
+    onPrimaryContainer = IosGreenDark,
+    secondary = IosBlueDark,
+    onSecondary = Color.White,
+    secondaryContainer = IosDarkTertiaryBackground,
+    onSecondaryContainer = IosBlueDark,
+    background = IosDarkBackground,
+    onBackground = IosDarkLabel,
+    surface = IosDarkBackground,
+    onSurface = IosDarkLabel,
+    surfaceVariant = IosDarkSecondaryBackground,
+    onSurfaceVariant = IosDarkSecondaryLabel,
+    surfaceTint = Color.Transparent,
+    outline = IosDarkSeparator,
+    outlineVariant = IosDarkTertiaryBackground,
+    error = IosRedDark,
+    onError = Color.White
 )
 
+// Apple HIG Light Scheme (Grouped Inset Background)
 private val LightColorScheme = lightColorScheme(
-    primary = GymGreenPrimary,
-    onPrimary = GymGreenOnPrimary,
-    primaryContainer = GymGreenOnPrimaryContainer,
-    onPrimaryContainer = GymGreenPrimaryContainer,
-    background = LightBackground,
-    onBackground = LightOnBackground,
-    surface = LightSurface,
-    onSurface = LightOnSurface,
-    surfaceVariant = LightSurfaceVariant,
-    onSurfaceVariant = LightOnSurfaceVariant,
-    error = ErrorRed
+    primary = IosGreen,
+    onPrimary = Color.White,
+    primaryContainer = IosLightTertiaryBackground,
+    onPrimaryContainer = IosGreen,
+    secondary = IosBlue,
+    onSecondary = Color.White,
+    secondaryContainer = IosLightTertiaryBackground,
+    onSecondaryContainer = IosBlue,
+    background = IosLightBackground,
+    onBackground = IosLightLabel,
+    surface = IosLightBackground,
+    onSurface = IosLightLabel,
+    surfaceVariant = IosLightSecondaryBackground,
+    onSurfaceVariant = IosLightSecondaryLabel,
+    surfaceTint = Color.Transparent,
+    outline = IosLightSeparator,
+    outlineVariant = IosLightTertiaryBackground,
+    error = IosRed,
+    onError = Color.White
 )
 
 @Composable
 fun GymLogTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false, // Keep false for authentic Apple HIG design
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {
@@ -51,14 +67,7 @@ fun GymLogTheme(
         ThemeMode.LIGHT -> false
     }
 
-    val context = LocalContext.current
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     MaterialTheme(
         colorScheme = colorScheme,
@@ -66,3 +75,4 @@ fun GymLogTheme(
         content = content
     )
 }
+

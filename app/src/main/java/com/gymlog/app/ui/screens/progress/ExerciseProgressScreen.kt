@@ -1,6 +1,10 @@
 package com.gymlog.app.ui.screens.progress
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,36 +16,40 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gymlog.app.domain.calculations.UnitConverter
 import com.gymlog.app.ui.components.ComposeLineChart
 import com.gymlog.app.ui.components.EmptyState
+import com.gymlog.app.ui.components.IosGroupedCard
+import com.gymlog.app.ui.components.IosSegmentedControl
 import com.gymlog.app.ui.components.LoadingState
+import com.gymlog.app.ui.theme.IosBlueDark
+import com.gymlog.app.ui.theme.IosOrangeDark
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExerciseProgressScreen(
     viewModel: ExerciseProgressViewModel,
@@ -50,18 +58,64 @@ fun ExerciseProgressScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text(uiState.exercise?.name ?: "Progress") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            // Apple Navigation Header
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.background,
+                tonalElevation = 0.dp
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = onBack
+                                )
+                                .padding(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = IosBlueDark,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Exercises",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = IosBlueDark
+                            )
+                        }
+
+                        Text(
+                            text = uiState.exercise?.name ?: "Progress",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+
+                        Spacer(modifier = Modifier.width(48.dp))
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            }
         }
     ) { padding ->
         if (uiState.isLoading) {
@@ -78,28 +132,39 @@ fun ExerciseProgressScreen(
             ) {
                 item { Spacer(modifier = Modifier.height(4.dp)) }
 
-                // PR Highlights Card
+                // PR Highlights Inset Card
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
+                    IosGroupedCard {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(16.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Default.EmojiEvents,
-                                    contentDescription = "Personal Records",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(IosOrangeDark.copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.EmojiEvents,
+                                        contentDescription = "PRs",
+                                        tint = IosOrangeDark,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "PERSONAL RECORDS",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = IosOrangeDark,
+                                    letterSpacing = 0.5.sp
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Personal Records", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -110,66 +175,64 @@ fun ExerciseProgressScreen(
 
                                 Column {
                                     Text("Max Weight", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(maxWeight, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(maxWeight, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 }
                                 Column {
                                     Text("Est. 1RM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(max1RM, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(max1RM, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 }
                                 Column {
                                     Text("Set Volume", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${maxVol.toInt()} ${unit.symbol}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text("${maxVol.toInt()} ${unit.symbol}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 }
                             }
                         }
                     }
                 }
 
-                // Metric Toggle Chips
+                // Apple Segmented Control for Metric
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = uiState.selectedMetric == ChartMetric.ESTIMATED_1RM,
-                            onClick = { viewModel.selectMetric(ChartMetric.ESTIMATED_1RM) },
-                            label = { Text("Est. 1RM") }
-                        )
-                        FilterChip(
-                            selected = uiState.selectedMetric == ChartMetric.MAX_WEIGHT,
-                            onClick = { viewModel.selectMetric(ChartMetric.MAX_WEIGHT) },
-                            label = { Text("Max Weight") }
-                        )
-                        FilterChip(
-                            selected = uiState.selectedMetric == ChartMetric.WEEKLY_VOLUME,
-                            onClick = { viewModel.selectMetric(ChartMetric.WEEKLY_VOLUME) },
-                            label = { Text("Weekly Volume") }
-                        )
+                    val metricIndex = when (uiState.selectedMetric) {
+                        ChartMetric.ESTIMATED_1RM -> 0
+                        ChartMetric.MAX_WEIGHT -> 1
+                        ChartMetric.WEEKLY_VOLUME -> 2
                     }
+                    IosSegmentedControl(
+                        items = listOf("Est. 1RM", "Max Weight", "Weekly Vol"),
+                        selectedIndex = metricIndex,
+                        onSelect = { idx ->
+                            val metric = when (idx) {
+                                1 -> ChartMetric.MAX_WEIGHT
+                                2 -> ChartMetric.WEEKLY_VOLUME
+                                else -> ChartMetric.ESTIMATED_1RM
+                            }
+                            viewModel.selectMetric(metric)
+                        }
+                    )
                 }
 
                 // Chart Card
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
+                    IosGroupedCard {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp)
+                                .padding(16.dp)
                         ) {
                             Text(
                                 text = when (uiState.selectedMetric) {
-                                    ChartMetric.ESTIMATED_1RM -> "Estimated 1RM Over Time"
-                                    ChartMetric.MAX_WEIGHT -> "Heaviest Weight Over Time"
+                                    ChartMetric.ESTIMATED_1RM -> "Estimated 1RM Trend"
+                                    ChartMetric.MAX_WEIGHT -> "Heaviest Weight Trend"
                                     ChartMetric.WEEKLY_VOLUME -> "Total Volume Per Week"
                                 },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
                             ComposeLineChart(
                                 points = uiState.chartPoints,
                                 unitLabel = unit.symbol
@@ -181,9 +244,12 @@ fun ExerciseProgressScreen(
                 // Historical Sets Header
                 item {
                     Text(
-                        text = "History (${uiState.historicalSets.size} sets)",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        text = "HISTORY (${uiState.historicalSets.size} SETS)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        letterSpacing = 0.5.sp,
+                        modifier = Modifier.padding(start = 4.dp, top = 6.dp)
                     )
                 }
 
@@ -196,23 +262,39 @@ fun ExerciseProgressScreen(
                     }
                 } else {
                     val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
-                    items(uiState.historicalSets) { set ->
-                        val dateStr = dateFormat.format(Date(set.sessionStartTime))
-                        val displayWeight = UnitConverter.formatWeight(set.weightKg, unit)
+                    item {
+                        IosGroupedCard {
+                            uiState.historicalSets.forEachIndexed { index, set ->
+                                val dateStr = dateFormat.format(Date(set.sessionStartTime))
+                                val displayWeight = UnitConverter.formatWeight(set.weightKg, unit)
 
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(dateStr, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("$displayWeight × ${set.reps} reps", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = dateStr,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "$displayWeight × ${set.reps} reps",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+
+                                if (index < uiState.historicalSets.size - 1) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 16.dp),
+                                        thickness = 0.5.dp,
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
+                                }
                             }
                         }
                     }

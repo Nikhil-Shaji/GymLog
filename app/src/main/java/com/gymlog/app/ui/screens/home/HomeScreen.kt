@@ -1,7 +1,8 @@
 package com.gymlog.app.ui.screens.home
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,30 +15,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bed
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,15 +40,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gymlog.app.data.local.dao.ScheduleWithRoutine
+import com.gymlog.app.data.local.entities.RoutineEntity
+import com.gymlog.app.ui.components.IosGroupedCard
+import com.gymlog.app.ui.components.IosLargeTitleHeader
+import com.gymlog.app.ui.components.IosPillButton
 import com.gymlog.app.ui.components.LoadingState
+import com.gymlog.app.ui.theme.IosBlue
+import com.gymlog.app.ui.theme.IosBlueDark
+import com.gymlog.app.ui.theme.IosGreenDark
+import com.gymlog.app.ui.theme.IosIndigoDark
+import com.gymlog.app.ui.theme.IosOrangeDark
 import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
@@ -65,15 +74,13 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsState()
     var selectedDayForSchedule by remember { mutableStateOf<ScheduleWithRoutine?>(null) }
 
+    val todayFormatted = remember {
+        LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))
+    }
+
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("GymLog") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        }
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         if (uiState.isLoading) {
             LoadingState(message = "Loading gym dashboard...")
@@ -85,21 +92,28 @@ fun HomeScreen(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                item { Spacer(modifier = Modifier.height(4.dp)) }
+                // 1. Apple Large Title Header
+                item {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    IosLargeTitleHeader(
+                        title = "GymLog",
+                        subtitle = todayFormatted
+                    )
+                }
 
-                // 1. In-Progress Workout Alert / Resume Banner
+                // 2. In-Progress Workout Live Activity Banner
                 uiState.activeSession?.let { session ->
                     item {
-                        ResumeWorkoutCard(
+                        IosLiveActivityWorkoutCard(
                             sessionName = session.name,
                             onResume = onResumeWorkout
                         )
                     }
                 }
 
-                // 2. Today's Workout Focus Card
+                // 3. Today's Routine Hero Card
                 item {
-                    TodayRoutineCard(
+                    TodayRoutineIosCard(
                         schedule = uiState.todaySchedule,
                         onStartWorkout = { routineId, name ->
                             viewModel.startWorkout(routineId, name, onWorkoutStarted)
@@ -108,67 +122,70 @@ fun HomeScreen(
                     )
                 }
 
-                // 3. Quick Start Actions
+                // 4. Quick Actions (Inset Cards)
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OutlinedButton(
+                        QuickActionCard(
+                            title = "Empty Workout",
+                            subtitle = "Log freely",
+                            icon = Icons.Default.Add,
+                            accentColor = IosBlueDark,
+                            modifier = Modifier.weight(1f),
                             onClick = {
                                 viewModel.startWorkout(null, "Quick Workout", onWorkoutStarted)
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Empty Workout")
-                        }
-                        OutlinedButton(
-                            onClick = onNavigateToRoutines,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        ) {
-                            Icon(Icons.Default.FitnessCenter, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("All Routines")
+                            }
+                        )
+                        QuickActionCard(
+                            title = "All Routines",
+                            subtitle = "${uiState.availableRoutines.size} available",
+                            icon = Icons.Default.FitnessCenter,
+                            accentColor = IosIndigoDark,
+                            modifier = Modifier.weight(1f),
+                            onClick = onNavigateToRoutines
+                        )
+                    }
+                }
+
+                // 5. Weekly Schedule Header
+                item {
+                    Column(modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+                        Text(
+                            text = "WEEKLY SCHEDULE",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            letterSpacing = 0.5.sp
+                        )
+                    }
+                }
+
+                // 6. Inset Grouped Weekly Schedule Card (Apple HIG grouped list)
+                item {
+                    IosGroupedCard {
+                        uiState.weekSchedule.forEachIndexed { index, entry ->
+                            val isToday = entry.dayOfWeek == uiState.todayDayOfWeek
+                            val showDivider = index < uiState.weekSchedule.size - 1
+
+                            IosScheduleDayRow(
+                                entry = entry,
+                                isToday = isToday,
+                                showDivider = showDivider,
+                                onClick = { selectedDayForSchedule = entry }
+                            )
                         }
                     }
                 }
 
-                // 4. Weekly Schedule
-                item {
-                    Text(
-                        text = "Weekly Schedule",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Assign routines to days or set rest days.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                items(uiState.weekSchedule, key = { it.dayOfWeek }) { entry ->
-                    val isToday = entry.dayOfWeek == uiState.todayDayOfWeek
-                    ScheduleDayCard(
-                        entry = entry,
-                        isToday = isToday,
-                        onClick = { selectedDayForSchedule = entry }
-                    )
-                }
-
-                item { Spacer(modifier = Modifier.height(24.dp)) }
+                item { Spacer(modifier = Modifier.height(28.dp)) }
             }
         }
     }
 
     selectedDayForSchedule?.let { entry ->
-        AssignRoutineDialog(
+        IosAssignRoutineDialog(
             entry = entry,
             availableRoutines = uiState.availableRoutines,
             onDismiss = { selectedDayForSchedule = null },
@@ -180,62 +197,71 @@ fun HomeScreen(
     }
 }
 
+/**
+ * Apple Live Activity Card for In-Progress Workout.
+ */
 @Composable
-fun ResumeWorkoutCard(
+fun IosLiveActivityWorkoutCard(
     sessionName: String,
     onResume: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        ),
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+    IosGroupedCard(
+        backgroundColor = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(18.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.PlayArrow,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "WORKOUT IN PROGRESS",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(IosGreenDark)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "WORKOUT IN PROGRESS",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = IosGreenDark,
+                        letterSpacing = 0.5.sp
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(4.dp))
+
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = sessionName,
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(12.dp))
-            Button(
+
+            Spacer(modifier = Modifier.height(14.dp))
+            IosPillButton(
+                text = "Resume Workout",
+                icon = Icons.Default.PlayArrow,
+                containerColor = IosGreenDark,
+                contentColor = Color.Black,
                 onClick = onResume,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text("Resume Workout", style = MaterialTheme.typography.labelLarge)
-            }
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
 
+/**
+ * Apple HIG Today Routine Hero Card.
+ */
 @Composable
-fun TodayRoutineCard(
+fun TodayRoutineIosCard(
     schedule: ScheduleWithRoutine?,
     onStartWorkout: (Long?, String) -> Unit,
     onNavigateToRoutines: () -> Unit
@@ -243,134 +269,220 @@ fun TodayRoutineCard(
     val routineName = schedule?.routineName
     val isRestDay = routineName == null
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
+    IosGroupedCard {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(20.dp)
         ) {
             Text(
-                text = "TODAY'S SCHEDULE",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+                text = "TODAY'S PLAN",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                letterSpacing = 0.5.sp
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             if (isRestDay) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.Bed,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(32.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(IosBlueDark.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Bed,
+                            contentDescription = null,
+                            tint = IosBlueDark,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
                     Column {
                         Text(
                             text = "Rest Day",
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Time to recover and refuel.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "Recovery & muscle repair",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                OutlinedButton(
+                IosPillButton(
+                    text = "Choose Workout Anyway",
+                    containerColor = MaterialTheme.colorScheme.outlineVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     onClick = onNavigateToRoutines,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Text("Workout Anyway (Choose Routine)")
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.FitnessCenter,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(32.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = routineName,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(IosGreenDark.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.FitnessCenter,
+                            contentDescription = null,
+                            tint = IosGreenDark,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = routineName,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Scheduled Routine",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                Button(
-                    onClick = {
-                        onStartWorkout(schedule.routineId, routineName)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Start Today's Workout", style = MaterialTheme.typography.titleMedium)
-                }
+                IosPillButton(
+                    text = "Start Workout",
+                    icon = Icons.Default.PlayArrow,
+                    containerColor = IosGreenDark,
+                    contentColor = Color.Black,
+                    onClick = { onStartWorkout(schedule.routineId, routineName) },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
 }
 
+/**
+ * Quick Action Card in iOS Inset style.
+ */
 @Composable
-fun ScheduleDayCard(
+fun QuickActionCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
+            ),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(accentColor.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * Row in the Weekly Schedule Inset Grouped Table.
+ */
+@Composable
+fun IosScheduleDayRow(
     entry: ScheduleWithRoutine,
     isToday: Boolean,
+    showDivider: Boolean,
     onClick: () -> Unit
 ) {
     val dayName = DayOfWeek.of(entry.dayOfWeek).getDisplayName(TextStyle.FULL, Locale.getDefault())
+    val haptic = LocalHapticFeedback.current
 
-    Card(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isToday) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
-        ),
-        border = if (isToday) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
+            )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = dayName,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.width(100.dp)
+                    color = if (isToday) IosGreenDark else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.width(110.dp)
                 )
                 if (isToday) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = MaterialTheme.shapes.extraSmall
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(IosGreenDark.copy(alpha = 0.2f))
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "TODAY",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            fontWeight = FontWeight.Bold,
+                            color = IosGreenDark
                         )
                     }
                 }
@@ -380,24 +492,35 @@ fun ScheduleDayCard(
                 Text(
                     text = entry.routineName ?: "Rest Day",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (entry.routineName != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (entry.routineName != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Icon(
-                    Icons.Default.Edit,
-                    contentDescription = "Edit Schedule",
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    modifier = Modifier.size(18.dp)
                 )
             }
+        }
+
+        if (showDivider) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 16.dp),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outline
+            )
         }
     }
 }
 
+/**
+ * Apple-style Routine Assignment Dialog.
+ */
 @Composable
-fun AssignRoutineDialog(
+fun IosAssignRoutineDialog(
     entry: ScheduleWithRoutine,
-    availableRoutines: List<com.gymlog.app.data.local.entities.RoutineEntity>,
+    availableRoutines: List<RoutineEntity>,
     onDismiss: () -> Unit,
     onSelect: (Long?) -> Unit
 ) {
@@ -406,52 +529,89 @@ fun AssignRoutineDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Schedule for $dayName") },
+        shape = RoundedCornerShape(16.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        title = {
+            Text(
+                text = "Schedule for $dayName",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 // Option: Rest Day
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { selectedRoutineId = null }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(
-                        selected = selectedRoutineId == null,
-                        onClick = { selectedRoutineId = null }
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Rest Day", style = MaterialTheme.typography.bodyLarge)
-                }
+                IosDialogOptionRow(
+                    label = "Rest Day",
+                    isSelected = selectedRoutineId == null,
+                    onClick = { selectedRoutineId = null }
+                )
 
                 availableRoutines.forEach { routine ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedRoutineId = routine.id }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = selectedRoutineId == routine.id,
-                            onClick = { selectedRoutineId = routine.id }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(routine.name, style = MaterialTheme.typography.bodyLarge)
-                    }
+                    IosDialogOptionRow(
+                        label = routine.name,
+                        isSelected = selectedRoutineId == routine.id,
+                        onClick = { selectedRoutineId = routine.id }
+                    )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSelect(selectedRoutineId) }) {
-                Text("Confirm")
+            TextButton(
+                onClick = { onSelect(selectedRoutineId) }
+            ) {
+                Text(
+                    text = "Done",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = IosBlueDark
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(
+                    text = "Cancel",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     )
+}
+
+@Composable
+private fun IosDialogOptionRow(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+        )
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = "Selected",
+                tint = IosBlueDark,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
 }

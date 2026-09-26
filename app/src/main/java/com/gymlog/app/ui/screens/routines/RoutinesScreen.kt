@@ -1,6 +1,7 @@
 package com.gymlog.app.ui.screens.routines
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -22,21 +22,13 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,11 +37,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gymlog.app.data.local.dao.RoutineWithExerciseCount
 import com.gymlog.app.ui.components.EmptyState
+import com.gymlog.app.ui.components.IosGroupedCard
+import com.gymlog.app.ui.components.IosLargeTitleHeader
+import com.gymlog.app.ui.components.IosPillButton
+import com.gymlog.app.ui.theme.IosBlueDark
+import com.gymlog.app.ui.theme.IosGreenDark
+import com.gymlog.app.ui.theme.IosRedDark
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoutinesScreen(
     viewModel: RoutinesViewModel,
@@ -60,23 +61,8 @@ fun RoutinesScreen(
     val routines by viewModel.routines.collectAsState()
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Workout Routines") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onCreateRoutine,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Create Routine")
-            }
-        }
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         if (routines.isEmpty()) {
             EmptyState(
@@ -93,11 +79,29 @@ fun RoutinesScreen(
                     .fillMaxSize()
                     .padding(padding)
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                item { Spacer(modifier = Modifier.height(8.dp)) }
+                // Apple Large Title Header with "+" Action
+                item {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    IosLargeTitleHeader(
+                        title = "Routines",
+                        subtitle = "${routines.size} workouts saved",
+                        action = {
+                            IconButton(onClick = onCreateRoutine) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Create Routine",
+                                    tint = IosGreenDark,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
+                    )
+                }
+
                 items(routines, key = { it.id }) { routine ->
-                    RoutineCard(
+                    IosRoutineCard(
                         routine = routine,
                         onCardClick = { onEditRoutine(routine.id) },
                         onStartWorkout = {
@@ -108,14 +112,18 @@ fun RoutinesScreen(
                         onDelete = { viewModel.deleteRoutine(routine.id) }
                     )
                 }
-                item { Spacer(modifier = Modifier.height(80.dp)) } // FAB padding
+
+                item { Spacer(modifier = Modifier.height(28.dp)) }
             }
         }
     }
 }
 
+/**
+ * Apple HIG Inset Grouped Routine Card.
+ */
 @Composable
-fun RoutineCard(
+fun IosRoutineCard(
     routine: RoutineWithExerciseCount,
     onCardClick: () -> Unit,
     onStartWorkout: () -> Unit,
@@ -124,13 +132,16 @@ fun RoutineCard(
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onCardClick),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+    IosGroupedCard(
+        modifier = Modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onCardClick()
+            }
         )
     ) {
         Column(
@@ -146,6 +157,7 @@ fun RoutineCard(
                     Text(
                         text = routine.name,
                         style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     if (routine.description.isNotBlank()) {
@@ -159,21 +171,26 @@ fun RoutineCard(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "${routine.exerciseCount} exercises",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = IosBlueDark
                     )
                 }
 
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Routine Options")
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Options",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        )
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Edit") },
+                            text = { Text("Edit Routine") },
                             leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -189,10 +206,8 @@ fun RoutineCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = {
-                                Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                            },
+                            text = { Text("Delete", color = IosRedDark) },
+                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = IosRedDark) },
                             onClick = {
                                 menuExpanded = false
                                 onDelete()
@@ -202,22 +217,17 @@ fun RoutineCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            Button(
+            // Apple Pill Start Workout Button
+            IosPillButton(
+                text = "Start Workout",
+                icon = Icons.Default.PlayArrow,
+                containerColor = IosGreenDark,
+                contentColor = Color.Black,
                 onClick = onStartWorkout,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Start Workout", style = MaterialTheme.typography.labelLarge)
-            }
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

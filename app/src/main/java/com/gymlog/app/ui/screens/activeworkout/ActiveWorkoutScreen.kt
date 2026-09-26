@@ -18,35 +18,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -55,22 +46,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gymlog.app.data.local.entities.SetLogEntity
 import com.gymlog.app.data.repository.FinishedWorkoutSummary
 import com.gymlog.app.domain.calculations.TimerMath
 import com.gymlog.app.domain.calculations.UnitConverter
 import com.gymlog.app.domain.model.WeightUnit
 import com.gymlog.app.ui.components.EmptyState
+import com.gymlog.app.ui.components.IosFloatingRestTimer
+import com.gymlog.app.ui.components.IosGroupedCard
+import com.gymlog.app.ui.components.IosNumericInputCell
+import com.gymlog.app.ui.components.IosPillButton
+import com.gymlog.app.ui.components.IosSetCheckmark
 import com.gymlog.app.ui.components.LoadingState
-import com.gymlog.app.ui.components.SafeDecimalInputField
-import com.gymlog.app.ui.components.SafeIntegerInputField
 import com.gymlog.app.ui.screens.routines.AddExerciseBottomSheet
+import com.gymlog.app.ui.theme.IosBlueDark
+import com.gymlog.app.ui.theme.IosGreenDark
+import com.gymlog.app.ui.theme.IosOrangeDark
+import com.gymlog.app.ui.theme.IosRedDark
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActiveWorkoutScreen(
     viewModel: ActiveWorkoutViewModel,
@@ -83,44 +84,81 @@ fun ActiveWorkoutScreen(
     var showAddExerciseSheet by remember { mutableStateOf(false) }
 
     Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = uiState.session?.name ?: "Active Workout",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = TimerMath.formatDuration(uiState.workoutDurationMillis),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
-                actions = {
-                    TextButton(onClick = { showDiscardDialog = true }) {
-                        Text("Discard", color = MaterialTheme.colorScheme.error)
-                    }
-                    Button(
-                        onClick = { viewModel.finishWorkout() },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
+            // Apple Modal Style Navigation Header
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.background,
+                tonalElevation = 0.dp
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Finish")
+                        // Discard / Cancel Button
+                        TextButton(
+                            onClick = { showDiscardDialog = true }
+                        ) {
+                            Text(
+                                text = "Discard",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = IosRedDark
+                            )
+                        }
+
+                        // Center: Session title & Live Duration
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = uiState.session?.name ?: "Workout",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = TimerMath.formatDuration(uiState.workoutDurationMillis),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = IosGreenDark
+                            )
+                        }
+
+                        // Finish Pill Button
+                        Box(
+                            modifier = Modifier
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(17.dp))
+                                .background(IosGreenDark)
+                                .clickable { viewModel.finishWorkout() }
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Finish",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.Black
+                            )
+                        }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
+
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            }
         },
         bottomBar = {
-            // Rest Timer Sticky Overlay if active
+            // Apple Live Activity Style Floating Rest Timer
             if (uiState.restTimerState.isRunning) {
-                RestTimerBottomBar(
+                IosFloatingRestTimer(
                     remainingSeconds = uiState.restTimerState.remainingSeconds,
                     onAdd15 = { viewModel.addRestTime(context, 15) },
                     onSub15 = { viewModel.addRestTime(context, -15) },
@@ -149,25 +187,22 @@ fun ActiveWorkoutScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item { Spacer(modifier = Modifier.height(4.dp)) }
 
-                    // Workout Session Notes
+                    // Workout Session Notes (iOS Inset Input)
                     item {
-                        OutlinedTextField(
-                            value = uiState.session?.note ?: "",
-                            onValueChange = { viewModel.updateNote(it) },
-                            label = { Text("Workout Notes (optional)") },
-                            placeholder = { Text("e.g. Felt great today, increased bench press weight") },
-                            modifier = Modifier.fillMaxWidth()
+                        IosWorkoutNoteInput(
+                            note = uiState.session?.note ?: "",
+                            onNoteChange = { viewModel.updateNote(it) }
                         )
                     }
 
                     // Exercises in workout
                     items(uiState.exercisesWithSets, key = { it.exerciseDetails.sessionExerciseId }) { item ->
-                        ExerciseWorkoutCard(
+                        ExerciseWorkoutIosCard(
                             item = item,
                             unit = uiState.weightUnit,
                             context = context,
@@ -198,21 +233,19 @@ fun ActiveWorkoutScreen(
                         )
                     }
 
-                    // Add Exercise on the fly
+                    // Add Exercise Action Pill Button
                     item {
-                        OutlinedButton(
+                        IosPillButton(
+                            text = "Add Exercise",
+                            icon = Icons.Default.Add,
+                            containerColor = MaterialTheme.colorScheme.outlineVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                             onClick = { showAddExerciseSheet = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Add Exercise to Workout")
-                        }
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
 
-                    item { Spacer(modifier = Modifier.height(80.dp)) }
+                    item { Spacer(modifier = Modifier.height(88.dp)) }
                 }
             }
         }
@@ -232,8 +265,23 @@ fun ActiveWorkoutScreen(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
-            title = { Text("Discard Workout?") },
-            text = { Text("Are you sure you want to discard this in-progress workout? All logged sets will be deleted.") },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            title = {
+                Text(
+                    text = "Discard Workout?",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to discard this in-progress workout? All logged sets will be deleted.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -241,19 +289,28 @@ fun ActiveWorkoutScreen(
                         viewModel.discardWorkout(onFinishOrDiscard)
                     }
                 ) {
-                    Text("Discard", color = MaterialTheme.colorScheme.error)
+                    Text(
+                        text = "Discard",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = IosRedDark
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text("Cancel")
+                    Text(
+                        text = "Cancel",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         )
     }
 
     uiState.finishSummary?.let { summary ->
-        WorkoutSummaryDialog(
+        IosWorkoutSummaryDialog(
             summary = summary,
             unit = uiState.weightUnit,
             onDismiss = {
@@ -263,8 +320,48 @@ fun ActiveWorkoutScreen(
     }
 }
 
+/**
+ * Apple Inset Note Input Field.
+ */
 @Composable
-fun ExerciseWorkoutCard(
+private fun IosWorkoutNoteInput(
+    note: String,
+    onNoteChange: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        BasicTextField(
+            value = note,
+            onValueChange = onNoteChange,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurface
+            ),
+            cursorBrush = SolidColor(IosBlueDark),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            decorationBox = { innerTextField ->
+                if (note.isEmpty()) {
+                    Text(
+                        text = "Workout Notes (optional)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                }
+                innerTextField()
+            }
+        )
+    }
+}
+
+/**
+ * Apple HIG Inset Grouped Exercise Card.
+ */
+@Composable
+fun ExerciseWorkoutIosCard(
     item: ExerciseWithSets,
     unit: WeightUnit,
     context: Context,
@@ -275,18 +372,13 @@ fun ExerciseWorkoutCard(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
+    IosGroupedCard {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp)
         ) {
-            // Header
+            // Header: Exercise Title, Muscle / Rest info, Options
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -295,7 +387,8 @@ fun ExerciseWorkoutCard(
                     Text(
                         text = item.exerciseDetails.exerciseName,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -307,16 +400,20 @@ fun ExerciseWorkoutCard(
 
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Exercise Options")
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = "Options",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Remove Exercise", color = MaterialTheme.colorScheme.error) },
+                            text = { Text("Remove Exercise", color = IosRedDark) },
                             leadingIcon = {
-                                Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                Icon(Icons.Default.Delete, contentDescription = null, tint = IosRedDark)
                             },
                             onClick = {
                                 menuExpanded = false
@@ -327,20 +424,55 @@ fun ExerciseWorkoutCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Set Rows Header
+            // Set Table Columns Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("SET", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(36.dp), textAlign = TextAlign.Center)
-                Text("PREVIOUS", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
-                Text(unit.symbol.uppercase(), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
-                Text("REPS", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1.0f), textAlign = TextAlign.Center)
-                Text("DONE", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(52.dp), textAlign = TextAlign.Center)
+                Text(
+                    text = "SET",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(36.dp),
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "PREVIOUS",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1.2f),
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = unit.symbol.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1.2f),
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "REPS",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1.0f),
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "✓",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(44.dp),
+                    textAlign = TextAlign.Center
+                )
             }
 
             // Set Rows
@@ -348,14 +480,14 @@ fun ExerciseWorkoutCard(
                 val prevSet = item.prevSessionSets.getOrNull(index)
                 val prevHint = if (prevSet != null && prevSet.weightKg > 0) {
                     val prevDisplay = UnitConverter.kgToDisplay(prevSet.weightKg, unit)
-                    "${prevDisplay.toInt()}x${prevSet.reps}"
+                    "${prevDisplay.toInt()} × ${prevSet.reps}"
                 } else if (prevSet != null) {
                     "${prevSet.reps} reps"
                 } else {
                     "-"
                 }
 
-                SetLogRow(
+                IosSetRow(
                     setNumber = index + 1,
                     setLog = setLog,
                     previousHint = prevHint,
@@ -367,23 +499,36 @@ fun ExerciseWorkoutCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // Add Set Button
+            // Add Set Action
             TextButton(
                 onClick = onAddSet,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    tint = IosBlueDark,
+                    modifier = Modifier.size(18.dp)
+                )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Add Set")
+                Text(
+                    text = "Add Set",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = IosBlueDark
+                )
             }
         }
     }
 }
 
+/**
+ * Clean Apple-style Set Row with Haptic Checkmark and compact inputs.
+ */
 @Composable
-fun SetLogRow(
+fun IosSetRow(
     setNumber: Int,
     setLog: SetLogEntity,
     previousHint: String,
@@ -407,131 +552,70 @@ fun SetLogRow(
         // Set number badge
         Text(
             text = "$setNumber",
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.width(36.dp),
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurface
         )
 
         // Previous session hint
         Text(
             text = previousHint,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             modifier = Modifier.weight(1.2f),
             textAlign = TextAlign.Center
         )
 
-        // Weight Input
-        SafeDecimalInputField(
+        // Weight Input (iOS compact numeric cell)
+        IosNumericInputCell(
             value = weightText,
             onValueChange = {
                 weightText = it
                 onUpdate(weightText, repsText, setLog.isDone)
             },
             placeholder = "0",
+            isDecimal = true,
             modifier = Modifier
                 .weight(1.2f)
                 .padding(horizontal = 4.dp)
         )
 
-        // Reps Input
-        SafeIntegerInputField(
+        // Reps Input (iOS compact numeric cell)
+        IosNumericInputCell(
             value = repsText,
             onValueChange = {
                 repsText = it
                 onUpdate(weightText, repsText, setLog.isDone)
             },
             placeholder = "0",
+            isDecimal = false,
             modifier = Modifier
                 .weight(1.0f)
                 .padding(horizontal = 4.dp)
         )
 
-        // Checkbox with min 48dp touch target
+        // Apple HIG Checkmark with Haptic Feedback
         Box(
-            modifier = Modifier.size(52.dp),
+            modifier = Modifier.width(44.dp),
             contentAlignment = Alignment.Center
         ) {
-            Checkbox(
+            IosSetCheckmark(
                 checked = setLog.isDone,
                 onCheckedChange = { checked ->
                     onUpdate(weightText, repsText, checked)
-                },
-                colors = CheckboxDefaults.colors(
-                    checkedColor = MaterialTheme.colorScheme.primary,
-                    checkmarkColor = MaterialTheme.colorScheme.onPrimary
-                )
+                }
             )
         }
     }
 }
 
+/**
+ * Apple Fitness Style Workout Complete Summary Dialog.
+ */
 @Composable
-fun RestTimerBottomBar(
-    remainingSeconds: Int,
-    onAdd15: () -> Unit,
-    onSub15: () -> Unit,
-    onSkip: () -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shadowElevation = 8.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.Timer,
-                    contentDescription = "Timer",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Rest: ${TimerMath.formatMMSS(remainingSeconds)}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = onSub15,
-                    modifier = Modifier.height(36.dp)
-                ) {
-                    Text("-15s")
-                }
-                OutlinedButton(
-                    onClick = onAdd15,
-                    modifier = Modifier.height(36.dp)
-                ) {
-                    Text("+15s")
-                }
-                Button(
-                    onClick = onSkip,
-                    modifier = Modifier.height(36.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Text("Skip")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun WorkoutSummaryDialog(
+fun IosWorkoutSummaryDialog(
     summary: FinishedWorkoutSummary,
     unit: WeightUnit,
     onDismiss: () -> Unit
@@ -540,16 +624,34 @@ fun WorkoutSummaryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
         title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.EmojiEvents,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(32.dp)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(IosOrangeDark.copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.EmojiEvents,
+                        contentDescription = null,
+                        tint = IosOrangeDark,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Workout Complete",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text("Workout Complete!")
             }
         },
         text = {
@@ -557,35 +659,45 @@ fun WorkoutSummaryDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                SummaryStatRow("Duration", TimerMath.formatDuration(summary.durationMillis))
-                SummaryStatRow("Total Volume", "${displayVolume.toInt()} ${unit.symbol}")
-                SummaryStatRow("Sets Completed", "${summary.completedSets} / ${summary.totalSets}")
+                IosSummaryStatRow("Duration", TimerMath.formatDuration(summary.durationMillis))
+                IosSummaryStatRow("Total Volume", "${displayVolume.toInt()} ${unit.symbol}")
+                IosSummaryStatRow("Sets Completed", "${summary.completedSets} / ${summary.totalSets}")
                 if (summary.prCount > 0) {
-                    SummaryStatRow("New Records (PRs)", "${summary.prCount} 🏆")
+                    IosSummaryStatRow("New Records (PRs)", "${summary.prCount} 🏆")
                 }
             }
         },
         confirmButton = {
-            Button(
+            IosPillButton(
+                text = "Done",
+                containerColor = IosGreenDark,
+                contentColor = Color.Black,
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Great Job!")
-            }
+            )
         }
     )
 }
 
 @Composable
-fun SummaryStatRow(label: String, value: String) {
+fun IosSummaryStatRow(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
