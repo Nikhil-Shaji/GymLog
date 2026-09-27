@@ -1,8 +1,15 @@
 package com.gymlog.app.ui.screens.activeworkout
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,9 +29,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
@@ -46,10 +55,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -66,6 +80,7 @@ import com.gymlog.app.ui.components.IosNumericInputCell
 import com.gymlog.app.ui.components.IosPillButton
 import com.gymlog.app.ui.components.IosSetCheckmark
 import com.gymlog.app.ui.components.LoadingState
+import com.gymlog.app.ui.components.PlateCalculatorBottomSheet
 import com.gymlog.app.ui.screens.routines.AddExerciseBottomSheet
 import com.gymlog.app.ui.theme.IosBlueDark
 import com.gymlog.app.ui.theme.IosGreenDark
@@ -82,6 +97,7 @@ fun ActiveWorkoutScreen(
 
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showAddExerciseSheet by remember { mutableStateOf(false) }
+    var plateCalcTargetWeightKg by remember { mutableStateOf<Double?>(null) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -156,14 +172,38 @@ fun ActiveWorkoutScreen(
             }
         },
         bottomBar = {
-            // Apple Live Activity Style Floating Rest Timer
-            if (uiState.restTimerState.isRunning) {
-                IosFloatingRestTimer(
-                    remainingSeconds = uiState.restTimerState.remainingSeconds,
-                    onAdd15 = { viewModel.addRestTime(context, 15) },
-                    onSub15 = { viewModel.addRestTime(context, -15) },
-                    onSkip = { viewModel.skipRestTimer(context) }
-                )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Undo Affordance Banner (~3.5s Snackbar-style)
+                AnimatedVisibility(
+                    visible = uiState.undoState != null,
+                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+                ) {
+                    uiState.undoState?.let { undo ->
+                        IosUndoBanner(
+                            message = "${undo.exerciseName} Set ${undo.setNumber} logged",
+                            onUndo = { viewModel.undoLastCompletedSet(context) },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                // Apple Live Activity Style Floating Rest Timer
+                if (uiState.restTimerState.isRunning) {
+                    IosFloatingRestTimer(
+                        remainingSeconds = uiState.restTimerState.remainingSeconds,
+                        isOvertime = uiState.restTimerState.isOvertime,
+                        overtimeSeconds = uiState.restTimerState.overtimeSeconds,
+                        onAdd15 = { viewModel.addRestTime(context, 15) },
+                        onSub15 = { viewModel.addRestTime(context, -15) },
+                        onSkip = { viewModel.skipRestTimer(context) }
+                    )
+                }
             }
         }
     ) { padding ->
@@ -206,9 +246,11 @@ fun ActiveWorkoutScreen(
                             item = item,
                             unit = uiState.weightUnit,
                             context = context,
-                            onSetChange = { setId, weightText, repsText, isDone ->
+                            onSetChange = { setId, setNumber, exerciseName, weightText, repsText, isDone ->
                                 viewModel.onSetFieldChange(
                                     setId,
+                                    setNumber,
+                                    exerciseName,
                                     weightText,
                                     repsText,
                                     null,
@@ -216,6 +258,9 @@ fun ActiveWorkoutScreen(
                                     context,
                                     item.exerciseDetails.defaultRestSeconds
                                 )
+                            },
+                            onSetTypeChange = { setId, setType ->
+                                viewModel.updateSetType(setId, setType)
                             },
                             onAddSet = {
                                 viewModel.addSet(
@@ -229,6 +274,9 @@ fun ActiveWorkoutScreen(
                             },
                             onRemoveExercise = {
                                 viewModel.removeExercise(item.exerciseDetails.sessionExerciseId)
+                            },
+                            onOpenPlateCalculator = { targetKg ->
+                                plateCalcTargetWeightKg = targetKg
                             }
                         )
                     }
@@ -259,6 +307,16 @@ fun ActiveWorkoutScreen(
                 viewModel.addExercise(ex.id)
                 showAddExerciseSheet = false
             }
+        )
+    }
+
+    if (plateCalcTargetWeightKg != null) {
+        PlateCalculatorBottomSheet(
+            targetWeightKg = plateCalcTargetWeightKg!!,
+            barWeightKg = uiState.barWeightKg,
+            availablePlatesKg = uiState.availablePlatesKg,
+            unit = uiState.weightUnit,
+            onDismiss = { plateCalcTargetWeightKg = null }
         )
     }
 
@@ -365,10 +423,12 @@ fun ExerciseWorkoutIosCard(
     item: ExerciseWithSets,
     unit: WeightUnit,
     context: Context,
-    onSetChange: (setId: Long, weightText: String, repsText: String, isDone: Boolean) -> Unit,
+    onSetChange: (setId: Long, setNumber: Int, exerciseName: String, weightText: String, repsText: String, isDone: Boolean) -> Unit,
+    onSetTypeChange: (setId: Long, setType: String) -> Unit,
     onAddSet: () -> Unit,
     onRemoveSet: (Long) -> Unit,
-    onRemoveExercise: () -> Unit
+    onRemoveExercise: () -> Unit,
+    onOpenPlateCalculator: ((Double) -> Unit)? = null
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -475,9 +535,47 @@ fun ExerciseWorkoutIosCard(
                 )
             }
 
+            // Partition previous session sets by warm-up vs working/drop/failure sets
+            val prevWarmups = item.prevSessionSets.filter { it.setType == "WARMUP" }
+            val prevWorkings = item.prevSessionSets.filter { it.setType != "WARMUP" }
+
+            var warmupCounter = 0
+            var workingCounter = 0
+            val setBadges = item.sets.map { setLog ->
+                when (setLog.setType) {
+                    "WARMUP" -> {
+                        warmupCounter++
+                        "W"
+                    }
+                    "DROP" -> {
+                        workingCounter++
+                        "D"
+                    }
+                    "FAILURE" -> {
+                        workingCounter++
+                        "F"
+                    }
+                    else -> {
+                        workingCounter++
+                        "$workingCounter"
+                    }
+                }
+            }
+
+            var currentWarmupIndex = 0
+            var currentWorkingIndex = 0
+
             // Set Rows
             item.sets.forEachIndexed { index, setLog ->
-                val prevSet = item.prevSessionSets.getOrNull(index)
+                val isWarmup = setLog.setType == "WARMUP"
+                val prevSet = if (isWarmup) {
+                    val idx = currentWarmupIndex++
+                    prevWarmups.getOrNull(idx) ?: prevWarmups.lastOrNull()
+                } else {
+                    val idx = currentWorkingIndex++
+                    prevWorkings.getOrNull(idx) ?: prevWorkings.lastOrNull()
+                }
+
                 val prevHint = if (prevSet != null && prevSet.weightKg > 0) {
                     val prevDisplay = UnitConverter.kgToDisplay(prevSet.weightKg, unit)
                     "${prevDisplay.toInt()} × ${prevSet.reps}"
@@ -487,15 +585,35 @@ fun ExerciseWorkoutIosCard(
                     "-"
                 }
 
+                val ghostWeight = if (prevSet != null && prevSet.weightKg > 0.0) {
+                    UnitConverter.formatWeightValueOnly(prevSet.weightKg, unit)
+                } else {
+                    ""
+                }
+                val ghostReps = if (prevSet != null && prevSet.reps > 0) {
+                    prevSet.reps.toString()
+                } else {
+                    ""
+                }
+
                 IosSetRow(
+                    displayBadge = setBadges[index],
+                    setType = setLog.setType,
                     setNumber = index + 1,
+                    exerciseName = item.exerciseDetails.exerciseName,
                     setLog = setLog,
                     previousHint = prevHint,
+                    ghostWeight = ghostWeight,
+                    ghostReps = ghostReps,
                     unit = unit,
                     onUpdate = { wText, rText, done ->
-                        onSetChange(setLog.id, wText, rText, done)
+                        onSetChange(setLog.id, index + 1, item.exerciseDetails.exerciseName, wText, rText, done)
                     },
-                    onDelete = { onRemoveSet(setLog.id) }
+                    onSetTypeChange = { newType ->
+                        onSetTypeChange(setLog.id, newType)
+                    },
+                    onDelete = { onRemoveSet(setLog.id) },
+                    onOpenPlateCalculator = onOpenPlateCalculator
                 )
             }
 
@@ -525,22 +643,49 @@ fun ExerciseWorkoutIosCard(
 }
 
 /**
- * Clean Apple-style Set Row with Haptic Checkmark and compact inputs.
+ * Clean Apple-style Set Row with interactive set type tagging, ghost placeholder hints, and one-tap autofill.
  */
 @Composable
 fun IosSetRow(
+    displayBadge: String,
+    setType: String,
     setNumber: Int,
+    exerciseName: String,
     setLog: SetLogEntity,
     previousHint: String,
+    ghostWeight: String,
+    ghostReps: String,
     unit: WeightUnit,
     onUpdate: (weightText: String, repsText: String, isDone: Boolean) -> Unit,
-    onDelete: () -> Unit
+    onSetTypeChange: (String) -> Unit,
+    onDelete: () -> Unit,
+    onOpenPlateCalculator: ((Double) -> Unit)? = null
 ) {
-    var weightText by remember(setLog.weightKg, unit) {
+    var weightText by remember(setLog.id, setLog.weightKg, unit) {
         mutableStateOf(UnitConverter.formatWeightValueOnly(setLog.weightKg, unit))
     }
-    var repsText by remember(setLog.reps) {
+    var repsText by remember(setLog.id, setLog.reps) {
         mutableStateOf(if (setLog.reps > 0) setLog.reps.toString() else "")
+    }
+    var showTypeMenu by remember { mutableStateOf(false) }
+
+    val (badgeBg, badgeTextCol) = when (setType) {
+        "WARMUP" -> Pair(
+            Color(0xFFFF9800).copy(alpha = 0.18f),
+            Color(0xFFFF9800)
+        )
+        "DROP" -> Pair(
+            Color(0xFFAB47BC).copy(alpha = 0.18f),
+            Color(0xFFBA68C8)
+        )
+        "FAILURE" -> Pair(
+            Color(0xFFEF5350).copy(alpha = 0.18f),
+            Color(0xFFE57373)
+        )
+        else -> Pair(
+            Color.Transparent,
+            MaterialTheme.colorScheme.onSurface
+        )
     }
 
     Row(
@@ -549,15 +694,85 @@ fun IosSetRow(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Set number badge
-        Text(
-            text = "$setNumber",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
+        // Interactive Set badge with Dropdown
+        Box(
             modifier = Modifier.width(36.dp),
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                onClick = { showTypeMenu = true },
+                shape = RoundedCornerShape(8.dp),
+                color = badgeBg,
+                modifier = Modifier.size(28.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = displayBadge,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        color = badgeTextCol
+                    )
+                }
+            }
+
+            DropdownMenu(
+                expanded = showTypeMenu,
+                onDismissRequest = { showTypeMenu = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Normal Working Set") },
+                    leadingIcon = {
+                        Text("1", fontWeight = FontWeight.Bold, modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+                    },
+                    onClick = {
+                        onSetTypeChange("WORKING")
+                        showTypeMenu = false
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Warm-up (W)") },
+                    leadingIcon = {
+                        Text("W", fontWeight = FontWeight.Bold, color = Color(0xFFFF9800), modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+                    },
+                    onClick = {
+                        onSetTypeChange("WARMUP")
+                        showTypeMenu = false
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Drop Set (D)") },
+                    leadingIcon = {
+                        Text("D", fontWeight = FontWeight.Bold, color = Color(0xFFBA68C8), modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+                    },
+                    onClick = {
+                        onSetTypeChange("DROP")
+                        showTypeMenu = false
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("To Failure (F)") },
+                    leadingIcon = {
+                        Text("F", fontWeight = FontWeight.Bold, color = Color(0xFFE57373), modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+                    },
+                    onClick = {
+                        onSetTypeChange("FAILURE")
+                        showTypeMenu = false
+                    }
+                )
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("Delete Set", color = IosRedDark) },
+                    leadingIcon = {
+                        Icon(Icons.Default.Delete, contentDescription = null, tint = IosRedDark, modifier = Modifier.size(20.dp))
+                    },
+                    onClick = {
+                        showTypeMenu = false
+                        onDelete()
+                    }
+                )
+            }
+        }
 
         // Previous session hint
         Text(
@@ -568,35 +783,53 @@ fun IosSetRow(
             textAlign = TextAlign.Center
         )
 
-        // Weight Input (iOS compact numeric cell)
+        // Weight Input (iOS compact numeric cell with ghost placeholder and plate calculator affordance)
         IosNumericInputCell(
             value = weightText,
             onValueChange = {
                 weightText = it
                 onUpdate(weightText, repsText, setLog.isDone)
             },
-            placeholder = "0",
+            placeholder = ghostWeight,
             isDecimal = true,
+            trailingIcon = Icons.Default.FitnessCenter,
+            onTrailingIconClick = onOpenPlateCalculator?.let { openCalc ->
+                {
+                    val enteredWeight = UnitConverter.parseInputWeight(weightText)
+                    val targetKg = when {
+                        enteredWeight != null && enteredWeight > 0.0 -> {
+                            UnitConverter.displayToKg(enteredWeight, unit)
+                        }
+                        ghostWeight.isNotBlank() && UnitConverter.parseInputWeight(ghostWeight) != null -> {
+                            UnitConverter.displayToKg(UnitConverter.parseInputWeight(ghostWeight)!!, unit)
+                        }
+                        else -> 0.0
+                    }
+                    openCalc(targetKg)
+                }
+            },
             modifier = Modifier
                 .weight(1.2f)
                 .padding(horizontal = 4.dp)
+                .alpha(if (setType == "WARMUP") 0.85f else 1.0f)
         )
 
-        // Reps Input (iOS compact numeric cell)
+        // Reps Input (iOS compact numeric cell with ghost placeholder)
         IosNumericInputCell(
             value = repsText,
             onValueChange = {
                 repsText = it
                 onUpdate(weightText, repsText, setLog.isDone)
             },
-            placeholder = "0",
+            placeholder = ghostReps,
             isDecimal = false,
             modifier = Modifier
                 .weight(1.0f)
                 .padding(horizontal = 4.dp)
+                .alpha(if (setType == "WARMUP") 0.85f else 1.0f)
         )
 
-        // Apple HIG Checkmark with Haptic Feedback
+        // Apple HIG Checkmark with Haptic Feedback & One-Tap Autofill
         Box(
             modifier = Modifier.width(44.dp),
             contentAlignment = Alignment.Center
@@ -604,8 +837,86 @@ fun IosSetRow(
             IosSetCheckmark(
                 checked = setLog.isDone,
                 onCheckedChange = { checked ->
-                    onUpdate(weightText, repsText, checked)
+                    if (checked) {
+                        // Autofill only into genuinely empty fields; do NOT overwrite already typed values
+                        val filledWeight = if (weightText.isBlank() && ghostWeight.isNotBlank()) ghostWeight else weightText
+                        val filledReps = if (repsText.isBlank() && ghostReps.isNotBlank()) ghostReps else repsText
+
+                        if (filledWeight != weightText) {
+                            weightText = filledWeight
+                        }
+                        if (filledReps != repsText) {
+                            repsText = filledReps
+                        }
+                        onUpdate(filledWeight, filledReps, true)
+                    } else {
+                        onUpdate(weightText, repsText, false)
+                    }
                 }
+            )
+        }
+    }
+}
+
+/**
+ * Apple-style floating Undo Banner shown for ~3.5 seconds after completing a set.
+ */
+@Composable
+fun IosUndoBanner(
+    message: String,
+    onUndo: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    Surface(
+        modifier = modifier
+            .shadow(12.dp, shape = RoundedCornerShape(22.dp)),
+        shape = RoundedCornerShape(22.dp),
+        color = Color(0xFF2C2C2E).copy(alpha = 0.96f),
+        border = BorderStroke(0.5.dp, Color(0xFF48484A))
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(IosGreenDark.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = IosGreenDark,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = "Undo",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = IosOrangeDark,
+                modifier = Modifier
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onUndo()
+                        }
+                    )
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
             )
         }
     }

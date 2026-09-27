@@ -53,11 +53,8 @@ import com.gymlog.app.ui.components.IosGroupedCard
 import com.gymlog.app.ui.components.IosLargeTitleHeader
 import com.gymlog.app.ui.components.IosPillButton
 import com.gymlog.app.ui.components.LoadingState
-import com.gymlog.app.ui.theme.IosBlue
 import com.gymlog.app.ui.theme.IosBlueDark
 import com.gymlog.app.ui.theme.IosGreenDark
-import com.gymlog.app.ui.theme.IosIndigoDark
-import com.gymlog.app.ui.theme.IosOrangeDark
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -78,6 +75,16 @@ fun HomeScreen(
         LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))
     }
 
+    val dailyQuote = remember(todayFormatted) {
+        com.gymlog.app.domain.model.DailyQuotes.getDailyQuote()
+    }
+
+    val headerTitle = if (!uiState.userName.isNullOrBlank()) {
+        "Welcome back, ${uiState.userName}"
+    } else {
+        "GymLog"
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background
@@ -96,8 +103,9 @@ fun HomeScreen(
                 item {
                     Spacer(modifier = Modifier.height(12.dp))
                     IosLargeTitleHeader(
-                        title = "GymLog",
-                        subtitle = todayFormatted
+                        title = headerTitle,
+                        subtitle = todayFormatted,
+                        caption = if (uiState.showDailyQuote) dailyQuote else null
                     )
                 }
 
@@ -122,31 +130,18 @@ fun HomeScreen(
                     )
                 }
 
-                // 4. Quick Actions (Inset Cards)
+                // 4. Quick Action: Empty Workout
                 item {
-                    Row(
+                    QuickActionCard(
+                        title = "Empty Workout",
+                        subtitle = "Start an empty session and log freely",
+                        icon = Icons.Default.Add,
+                        accentColor = IosBlueDark,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        QuickActionCard(
-                            title = "Empty Workout",
-                            subtitle = "Log freely",
-                            icon = Icons.Default.Add,
-                            accentColor = IosBlueDark,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                viewModel.startWorkout(null, "Quick Workout", onWorkoutStarted)
-                            }
-                        )
-                        QuickActionCard(
-                            title = "All Routines",
-                            subtitle = "${uiState.availableRoutines.size} available",
-                            icon = Icons.Default.FitnessCenter,
-                            accentColor = IosIndigoDark,
-                            modifier = Modifier.weight(1f),
-                            onClick = onNavigateToRoutines
-                        )
-                    }
+                        onClick = {
+                            viewModel.startWorkout(null, "Quick Workout", onWorkoutStarted)
+                        }
+                    )
                 }
 
                 // 5. Weekly Schedule Header
@@ -363,6 +358,14 @@ fun TodayRoutineIosCard(
                     onClick = { onStartWorkout(schedule.routineId, routineName) },
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                IosPillButton(
+                    text = "Choose Workout Anyway",
+                    containerColor = MaterialTheme.colorScheme.outlineVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    onClick = onNavigateToRoutines,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
@@ -396,15 +399,16 @@ fun QuickActionCard(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(accentColor.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -412,20 +416,28 @@ fun QuickActionCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accentColor,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
             )
         }
     }

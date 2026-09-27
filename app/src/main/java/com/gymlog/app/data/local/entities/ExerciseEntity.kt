@@ -16,5 +16,13 @@ data class ExerciseEntity(
     val equipment: String,   // e.g. BARBELL, DUMBBELL, etc.
     val isCustom: Boolean = false,
     val isArchived: Boolean = false,
-    val defaultRestSeconds: Int = 90
-)
+    val defaultRestSeconds: Int = 90,
+    val primaryMuscles: String = "",
+    val secondaryMuscles: String = ""
+) {
+    fun primaryMuscleRegions(): List<com.gymlog.app.domain.model.MuscleRegion> =
+        com.gymlog.app.domain.model.MuscleRegion.parseCommaSeparated(primaryMuscles)
+
+    fun secondaryMuscleRegions(): List<com.gymlog.app.domain.model.MuscleRegion> =
+        com.gymlog.app.domain.model.MuscleRegion.parseCommaSeparated(secondaryMuscles)
+}

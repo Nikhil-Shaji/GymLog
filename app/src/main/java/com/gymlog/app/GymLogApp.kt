@@ -15,6 +15,8 @@ class GymLogApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = DefaultAppContainer(this)
+        com.gymlog.app.data.preferences.TimerPreferences.init(this)
+        com.gymlog.app.data.preferences.UserPreferences.init(this)
         // Ensure database is initialized and seeded on startup
         CoroutineScope(Dispatchers.IO).launch {
             AppDatabase.seedDatabase(container.database)

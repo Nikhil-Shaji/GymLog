@@ -72,7 +72,7 @@ class WorkoutDetailViewModel(
         }
     }
 
-    fun updateSet(setId: Long, displayWeightText: String, repsText: String) {
+    fun updateSet(setId: Long, displayWeightText: String, repsText: String, setType: String = "WORKING") {
         val unit = _uiState.value.weightUnit
         val displayWeight = UnitConverter.parseInputWeight(displayWeightText) ?: 0.0
         val weightKg = UnitConverter.displayToKg(displayWeight, unit)
@@ -80,6 +80,7 @@ class WorkoutDetailViewModel(
 
         viewModelScope.launch {
             workoutRepository.updateSet(setId, weightKg, reps, null, true)
+            workoutRepository.updateSetType(setId, setType)
             loadSessionDetails()
         }
     }

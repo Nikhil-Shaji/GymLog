@@ -27,4 +27,13 @@ class SettingsRepository(private val settingsDao: SettingsDao) {
     suspend fun setKeepScreenOn(keepOn: Boolean) {
         settingsDao.updateKeepScreenOn(keepOn)
     }
+
+    suspend fun setBarWeight(barWeightKg: Double) {
+        settingsDao.updateBarWeight(barWeightKg)
+    }
+
+    suspend fun setAvailablePlates(plates: List<Double>) {
+        val csv = plates.sortedDescending().joinToString(",") { it.toString() }
+        settingsDao.updateAvailablePlates(csv)
+    }
 }

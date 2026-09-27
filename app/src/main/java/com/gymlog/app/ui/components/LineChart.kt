@@ -39,7 +39,7 @@ fun ComposeLineChart(
     lineColor: Color = MaterialTheme.colorScheme.primary,
     pointColor: Color = MaterialTheme.colorScheme.primary
 ) {
-    if (points.size < 2) {
+    if (points.isEmpty()) {
         Box(
             modifier = modifier
                 .fillMaxWidth()
@@ -47,7 +47,7 @@ fun ComposeLineChart(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "Log at least 2 sessions to see trend line.",
+                text = "Log at least 1 entry to see chart.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -59,9 +59,11 @@ fun ComposeLineChart(
     val textPaintColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
 
     val sortedPoints = points.sortedBy { it.timestamp }
+    val isSinglePoint = sortedPoints.size == 1
     val minVal = sortedPoints.minOf { it.value }
     val maxVal = sortedPoints.maxOf { it.value }
-    val rangeVal = max(1.0, maxVal - minVal)
+    val rangeVal = if (isSinglePoint) 2.0 else max(1.0, maxVal - minVal)
+    val baseVal = if (isSinglePoint) max(0.0, minVal - 1.0) else minVal
 
     val dateFormat = SimpleDateFormat("MMM d", Locale.getDefault())
 
@@ -86,7 +88,7 @@ fun ComposeLineChart(
             // Draw Y-axis labels & Horizontal Grid Lines (3 lines: min, mid, max)
             val gridSteps = 3
             for (i in 0..gridSteps) {
-                val stepVal = minVal + (rangeVal / gridSteps) * (gridSteps - i)
+                val stepVal = baseVal + (rangeVal / gridSteps) * (gridSteps - i)
                 val yPos = 20f + (chartHeight / gridSteps) * i
 
                 // Grid line
@@ -109,44 +111,54 @@ fun ComposeLineChart(
 
             // Calculate coordinates
             val coords = sortedPoints.mapIndexed { index, point ->
-                val x = leftPadding + (index.toFloat() / (sortedPoints.size - 1)) * chartWidth
-                val normalizedY = ((point.value - minVal) / rangeVal).toFloat()
+                val x = if (isSinglePoint) {
+                    leftPadding + chartWidth / 2f
+                } else {
+                    leftPadding + (index.toFloat() / (sortedPoints.size - 1)) * chartWidth
+                }
+                val normalizedY = if (isSinglePoint) {
+                    0.5f
+                } else {
+                    ((point.value - minVal) / rangeVal).toFloat()
+                }
                 val y = (20f + chartHeight) - (normalizedY * chartHeight)
                 Offset(x, y)
             }
 
-            // Fill gradient path under line
-            val fillPath = Path().apply {
-                moveTo(coords.first().x, 20f + chartHeight)
-                for (offset in coords) {
-                    lineTo(offset.x, offset.y)
+            if (!isSinglePoint) {
+                // Fill gradient path under line
+                val fillPath = Path().apply {
+                    moveTo(coords.first().x, 20f + chartHeight)
+                    for (offset in coords) {
+                        lineTo(offset.x, offset.y)
+                    }
+                    lineTo(coords.last().x, 20f + chartHeight)
+                    close()
                 }
-                lineTo(coords.last().x, 20f + chartHeight)
-                close()
-            }
 
-            drawPath(
-                path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(lineColor.copy(alpha = 0.35f), Color.Transparent),
-                    startY = 20f,
-                    endY = 20f + chartHeight
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(lineColor.copy(alpha = 0.35f), Color.Transparent),
+                        startY = 20f,
+                        endY = 20f + chartHeight
+                    )
                 )
-            )
 
-            // Draw connecting lines
-            val strokePath = Path().apply {
-                moveTo(coords.first().x, coords.first().y)
-                for (i in 1 until coords.size) {
-                    lineTo(coords[i].x, coords[i].y)
+                // Draw connecting lines
+                val strokePath = Path().apply {
+                    moveTo(coords.first().x, coords.first().y)
+                    for (i in 1 until coords.size) {
+                        lineTo(coords[i].x, coords[i].y)
+                    }
                 }
-            }
 
-            drawPath(
-                path = strokePath,
-                color = lineColor,
-                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-            )
+                drawPath(
+                    path = strokePath,
+                    color = lineColor,
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
 
             // Draw circles at data points
             for (offset in coords) {
@@ -162,23 +174,43 @@ fun ComposeLineChart(
                 )
             }
 
-            // Draw first and last date labels on X axis
-            val firstDate = dateFormat.format(Date(sortedPoints.first().timestamp))
-            val lastDate = dateFormat.format(Date(sortedPoints.last().timestamp))
+            if (isSinglePoint) {
+                // Draw single point value & date label
+                val singlePt = sortedPoints.first()
+                val valStr = String.format(Locale.US, "%.1f %s", singlePt.value, unitLabel)
+                val dateStr = dateFormat.format(Date(singlePt.timestamp))
 
-            drawContext.canvas.nativeCanvas.drawText(
-                firstDate,
-                leftPadding,
-                size.height - 10f,
-                textPaint
-            )
+                drawContext.canvas.nativeCanvas.drawText(
+                    valStr,
+                    coords.first().x - 35f,
+                    coords.first().y - 14f,
+                    textPaint
+                )
+                drawContext.canvas.nativeCanvas.drawText(
+                    dateStr,
+                    coords.first().x - 30f,
+                    size.height - 10f,
+                    textPaint
+                )
+            } else {
+                // Draw first and last date labels on X axis
+                val firstDate = dateFormat.format(Date(sortedPoints.first().timestamp))
+                val lastDate = dateFormat.format(Date(sortedPoints.last().timestamp))
 
-            drawContext.canvas.nativeCanvas.drawText(
-                lastDate,
-                size.width - 90f,
-                size.height - 10f,
-                textPaint
-            )
+                drawContext.canvas.nativeCanvas.drawText(
+                    firstDate,
+                    leftPadding,
+                    size.height - 10f,
+                    textPaint
+                )
+
+                drawContext.canvas.nativeCanvas.drawText(
+                    lastDate,
+                    size.width - 90f,
+                    size.height - 10f,
+                    textPaint
+                )
+            }
         }
     }
 }

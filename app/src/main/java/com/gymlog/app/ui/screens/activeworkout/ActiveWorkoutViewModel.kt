@@ -33,14 +33,27 @@ data class ExerciseWithSets(
     val prevSessionSets: List<SetLogEntity>
 )
 
+data class LastCompletedSetUndo(
+    val setId: Long,
+    val setNumber: Int,
+    val exerciseName: String,
+    val weightKg: Double,
+    val reps: Int,
+    val rpe: Double?,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
 data class ActiveWorkoutUiState(
     val session: WorkoutSessionEntity? = null,
     val exercisesWithSets: List<ExerciseWithSets> = emptyList(),
     val availableExercises: List<ExerciseEntity> = emptyList(),
     val weightUnit: WeightUnit = WeightUnit.KG,
+    val barWeightKg: Double = 20.0,
+    val availablePlatesKg: List<Double> = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25),
     val workoutDurationMillis: Long = 0L,
     val restTimerState: RestTimerState = RestTimerState(),
     val finishSummary: FinishedWorkoutSummary? = null,
+    val undoState: LastCompletedSetUndo? = null,
     val isLoading: Boolean = true
 )
 
@@ -54,6 +67,7 @@ class ActiveWorkoutViewModel(
     val uiState: StateFlow<ActiveWorkoutUiState> = _uiState.asStateFlow()
 
     private var durationTickerJob: Job? = null
+    private var undoDismissJob: Job? = null
 
     init {
         observeActiveWorkout()
@@ -63,20 +77,23 @@ class ActiveWorkoutViewModel(
     private fun observeActiveWorkout() {
         viewModelScope.launch {
             val allEx = exerciseRepository.allActiveExercises.first()
-            val settings = settingsRepository.settings.first()
-            val unit = WeightUnit.fromString(settings.weightUnit)
 
             combine(
                 workoutRepository.activeSession,
-                RestTimerService.timerState
-            ) { session, timerState ->
-                Pair(session, timerState)
-            }.collect { (session, timerState) ->
+                RestTimerService.timerState,
+                settingsRepository.settings
+            ) { session, timerState, settings ->
+                Triple(session, timerState, settings)
+            }.collect { (session, timerState, settings) ->
+                val unit = WeightUnit.fromString(settings.weightUnit)
                 if (session == null) {
                     _uiState.value = _uiState.value.copy(
                         session = null,
                         isLoading = false,
-                        restTimerState = timerState
+                        restTimerState = timerState,
+                        weightUnit = unit,
+                        barWeightKg = settings.barWeightKg,
+                        availablePlatesKg = settings.getAvailablePlatesList()
                     )
                     return@collect
                 }
@@ -99,6 +116,8 @@ class ActiveWorkoutViewModel(
                     exercisesWithSets = items,
                     availableExercises = allEx,
                     weightUnit = unit,
+                    barWeightKg = settings.barWeightKg,
+                    availablePlatesKg = settings.getAvailablePlatesList(),
                     restTimerState = timerState,
                     isLoading = false
                 )
@@ -122,6 +141,8 @@ class ActiveWorkoutViewModel(
 
     fun onSetFieldChange(
         setId: Long,
+        setNumber: Int,
+        exerciseName: String,
         displayWeightText: String,
         repsText: String,
         rpeText: String?,
@@ -140,37 +161,72 @@ class ActiveWorkoutViewModel(
             if (isDone) {
                 // Ticking a set done starts the rest timer automatically!
                 RestTimerService.start(context, defaultRestSeconds)
+
+                // Show Undo affordance (~3.5s Snackbar-style)
+                _uiState.value = _uiState.value.copy(
+                    undoState = LastCompletedSetUndo(
+                        setId = setId,
+                        setNumber = setNumber,
+                        exerciseName = exerciseName,
+                        weightKg = weightKg,
+                        reps = reps,
+                        rpe = rpe
+                    )
+                )
+                undoDismissJob?.cancel()
+                undoDismissJob = launch {
+                    delay(3500)
+                    if (_uiState.value.undoState?.setId == setId) {
+                        _uiState.value = _uiState.value.copy(undoState = null)
+                    }
+                }
+            } else {
+                if (_uiState.value.undoState?.setId == setId) {
+                    _uiState.value = _uiState.value.copy(undoState = null)
+                    undoDismissJob?.cancel()
+                }
             }
         }
     }
 
-    fun toggleSetDone(
-        setLog: SetLogEntity,
-        isDone: Boolean,
-        context: Context,
-        defaultRestSeconds: Int
-    ) {
+    fun undoLastCompletedSet(context: Context) {
+        val undo = _uiState.value.undoState ?: return
         viewModelScope.launch {
-            workoutRepository.updateSet(setLog.id, setLog.weightKg, setLog.reps, setLog.rpe, isDone)
-            if (isDone) {
-                // Auto start rest timer
-                RestTimerService.start(context, defaultRestSeconds)
-            }
+            // Revert isDone to false, while keeping weightKg and reps completely intact!
+            workoutRepository.updateSet(
+                setId = undo.setId,
+                weightKg = undo.weightKg,
+                reps = undo.reps,
+                rpe = undo.rpe,
+                isDone = false
+            )
+            // Cancel / skip the rest timer started when the set was marked done
+            RestTimerService.skip(context)
+            _uiState.value = _uiState.value.copy(undoState = null)
+            undoDismissJob?.cancel()
         }
+    }
+
+    fun dismissUndo() {
+        _uiState.value = _uiState.value.copy(undoState = null)
+        undoDismissJob?.cancel()
     }
 
     fun addSet(sessionExerciseId: Long, currentSets: List<SetLogEntity>, defaultRestSeconds: Int) {
         viewModelScope.launch {
-            val lastSet = currentSets.lastOrNull()
-            val weight = lastSet?.weightKg ?: 0.0
-            val reps = lastSet?.reps ?: 10
-            workoutRepository.addSetToExercise(sessionExerciseId, currentSets.size, weight, reps)
+            workoutRepository.addSetToExercise(sessionExerciseId, currentSets.size, 0.0, 0)
         }
     }
 
     fun removeSet(setId: Long) {
         viewModelScope.launch {
             workoutRepository.deleteSet(setId)
+        }
+    }
+
+    fun updateSetType(setId: Long, setType: String) {
+        viewModelScope.launch {
+            workoutRepository.updateSetType(setId, setType)
         }
     }
 
@@ -206,6 +262,8 @@ class ActiveWorkoutViewModel(
 
     fun finishWorkout() {
         val session = _uiState.value.session ?: return
+        undoDismissJob?.cancel()
+        _uiState.value = _uiState.value.copy(undoState = null)
         viewModelScope.launch {
             val summary = workoutRepository.finishWorkout(session.id)
             _uiState.value = _uiState.value.copy(finishSummary = summary)
@@ -214,6 +272,8 @@ class ActiveWorkoutViewModel(
 
     fun discardWorkout(onDiscarded: () -> Unit) {
         val session = _uiState.value.session ?: return
+        undoDismissJob?.cancel()
+        _uiState.value = _uiState.value.copy(undoState = null)
         viewModelScope.launch {
             workoutRepository.discardWorkout(session.id)
             onDiscarded()
@@ -227,6 +287,7 @@ class ActiveWorkoutViewModel(
 
     override fun onCleared() {
         durationTickerJob?.cancel()
+        undoDismissJob?.cancel()
         super.onCleared()
     }
 

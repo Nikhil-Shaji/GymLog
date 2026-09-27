@@ -6,10 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.gymlog.app.data.local.dao.ScheduleWithRoutine
 import com.gymlog.app.data.local.entities.RoutineEntity
 import com.gymlog.app.data.local.entities.WorkoutSessionEntity
+import com.gymlog.app.data.preferences.UserPreferences
 import com.gymlog.app.data.repository.RoutineRepository
 import com.gymlog.app.data.repository.ScheduleRepository
 import com.gymlog.app.data.repository.WorkoutRepository
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -23,6 +23,8 @@ data class HomeUiState(
     val todaySchedule: ScheduleWithRoutine? = null,
     val weekSchedule: List<ScheduleWithRoutine> = emptyList(),
     val availableRoutines: List<RoutineEntity> = emptyList(),
+    val userName: String? = null,
+    val showDailyQuote: Boolean = true,
     val isLoading: Boolean = true
 )
 
@@ -37,8 +39,10 @@ class HomeViewModel(
     val uiState: StateFlow<HomeUiState> = combine(
         workoutRepository.activeSession,
         scheduleRepository.fullSchedule,
-        routineRepository.allRoutines
-    ) { activeSession, schedule, routines ->
+        routineRepository.allRoutines,
+        UserPreferences.userNameFlow,
+        UserPreferences.showDailyQuoteFlow
+    ) { activeSession, schedule, routines, userName, showQuote ->
         val todayEntry = schedule.firstOrNull { it.dayOfWeek == todayDayOfWeek }
             ?: ScheduleWithRoutine(todayDayOfWeek, null, null)
 
@@ -48,6 +52,8 @@ class HomeViewModel(
             todaySchedule = todayEntry,
             weekSchedule = schedule,
             availableRoutines = routines,
+            userName = userName,
+            showDailyQuote = showQuote,
             isLoading = false
         )
     }.stateIn(
@@ -78,7 +84,11 @@ class HomeViewModel(
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return HomeViewModel(workoutRepository, scheduleRepository, routineRepository) as T
+                    return HomeViewModel(
+                        workoutRepository,
+                        scheduleRepository,
+                        routineRepository
+                    ) as T
                 }
             }
     }

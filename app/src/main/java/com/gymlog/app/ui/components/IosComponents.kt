@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,6 +62,7 @@ import com.gymlog.app.ui.theme.IosDarkSeparator
 import com.gymlog.app.ui.theme.IosDarkTertiaryBackground
 import com.gymlog.app.ui.theme.IosGreen
 import com.gymlog.app.ui.theme.IosGreenDark
+import com.gymlog.app.ui.theme.IosOrangeDark
 import com.gymlog.app.ui.theme.IosLightSecondaryBackground
 import com.gymlog.app.ui.theme.IosLightSeparator
 import com.gymlog.app.ui.theme.IosLightTertiaryBackground
@@ -73,6 +75,7 @@ fun IosLargeTitleHeader(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    caption: String? = null,
     action: @Composable (() -> Unit)? = null
 ) {
     Column(
@@ -101,6 +104,14 @@ fun IosLargeTitleHeader(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (caption != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
             )
         }
     }
@@ -352,6 +363,8 @@ fun IosNumericInputCell(
     onValueChange: (String) -> Unit,
     placeholder: String = "-",
     isDecimal: Boolean = false,
+    trailingIcon: ImageVector? = null,
+    onTrailingIconClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onImeAction: () -> Unit = {}
 ) {
@@ -362,53 +375,88 @@ fun IosNumericInputCell(
             .background(MaterialTheme.colorScheme.outlineVariant),
         contentAlignment = Alignment.Center
     ) {
-        BasicTextField(
-            value = value,
-            onValueChange = { input ->
-                val cleaned = if (isDecimal) input.replace(',', '.') else input
-                if (isDecimal) {
-                    if (cleaned.isEmpty() || cleaned.matches(Regex("""^\d*\.?\d*$"""))) {
-                        onValueChange(input)
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.Center
+            ) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = { input ->
+                        val cleaned = if (isDecimal) input.replace(',', '.') else input
+                        if (isDecimal) {
+                            if (cleaned.isEmpty() || cleaned.matches(Regex("""^\d*\.?\d*$"""))) {
+                                onValueChange(input)
+                            }
+                        } else {
+                            if (cleaned.isEmpty() || cleaned.all { it.isDigit() }) {
+                                onValueChange(input)
+                            }
+                        }
+                    },
+                    textStyle = LocalTextStyle.current.copy(
+                        textAlign = TextAlign.Center,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    cursorBrush = SolidColor(IosBlue),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (isDecimal) KeyboardType.Decimal else KeyboardType.Number,
+                        imeAction = ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { onImeAction() },
+                        onNext = { onImeAction() }
+                    ),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { innerTextField ->
+                        if (value.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                style = LocalTextStyle.current.copy(
+                                    textAlign = TextAlign.Center,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        innerTextField()
                     }
-                } else {
-                    if (cleaned.isEmpty() || cleaned.all { it.isDigit() }) {
-                        onValueChange(input)
-                    }
-                }
-            },
-            textStyle = LocalTextStyle.current.copy(
-                textAlign = TextAlign.Center,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            ),
-            cursorBrush = SolidColor(IosBlue),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = if (isDecimal) KeyboardType.Decimal else KeyboardType.Number,
-                imeAction = ImeAction.Next
-            ),
-            keyboardActions = KeyboardActions(
-                onDone = { onImeAction() },
-                onNext = { onImeAction() }
-            ),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-            decorationBox = { innerTextField ->
-                if (value.isEmpty()) {
-                    Text(
-                        text = placeholder,
-                        style = LocalTextStyle.current.copy(
-                            textAlign = TextAlign.Center,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                )
+            }
+
+            if (trailingIcon != null && onTrailingIconClick != null) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onTrailingIconClick
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = trailingIcon,
+                        contentDescription = "Plate Calculator",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.size(13.dp)
                     )
                 }
-                innerTextField()
             }
-        )
+        }
     }
 }
 
@@ -471,18 +519,22 @@ fun IosPillButton(
 @Composable
 fun IosFloatingRestTimer(
     remainingSeconds: Int,
+    isOvertime: Boolean = false,
+    overtimeSeconds: Int = 0,
     onAdd15: () -> Unit,
     onSub15: () -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accentColor = if (isOvertime) IosOrangeDark else IosGreenDark
+
     Surface(
         modifier = modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .shadow(16.dp, shape = RoundedCornerShape(28.dp)),
         shape = RoundedCornerShape(28.dp),
         color = Color(0xFF1C1C1E).copy(alpha = 0.95f),
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0xFF38383A))
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, if (isOvertime) IosOrangeDark.copy(alpha = 0.5f) else Color(0xFF38383A))
     ) {
         Row(
             modifier = Modifier
@@ -491,33 +543,33 @@ fun IosFloatingRestTimer(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Timer Display with pulsing green icon
+            // Timer Display with pulsing accent icon
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(IosGreenDark.copy(alpha = 0.2f)),
+                        .background(accentColor.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Timer,
-                        contentDescription = "Rest Timer",
-                        tint = IosGreenDark,
+                        contentDescription = if (isOvertime) "Overtime" else "Rest Timer",
+                        tint = accentColor,
                         modifier = Modifier.size(18.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "REST TIMER",
+                        text = if (isOvertime) "OVERTIME" else "REST TIMER",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = IosGreenDark,
+                        color = accentColor,
                         letterSpacing = 0.5.sp
                     )
                     Text(
-                        text = TimerMath.formatMMSS(remainingSeconds),
+                        text = if (isOvertime) TimerMath.formatOvertimeMMSS(overtimeSeconds) else TimerMath.formatMMSS(remainingSeconds),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -527,44 +579,46 @@ fun IosFloatingRestTimer(
 
             // Quick Adjust Pill Buttons
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // -15s
-                Box(
-                    modifier = Modifier
-                        .height(32.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF2C2C2E))
-                        .clickable(onClick = onSub15)
-                        .padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("-15s", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                if (!isOvertime) {
+                    // -15s
+                    Box(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF2C2C2E))
+                            .clickable(onClick = onSub15)
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("-15s", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                    }
+
+                    // +15s
+                    Box(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF2C2C2E))
+                            .clickable(onClick = onAdd15)
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("+15s", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                    }
                 }
 
-                // +15s
+                // Skip / Done Pill
                 Box(
                     modifier = Modifier
                         .height(32.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF2C2C2E))
-                        .clickable(onClick = onAdd15)
-                        .padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("+15s", style = MaterialTheme.typography.labelMedium, color = Color.White)
-                }
-
-                // Skip Pill
-                Box(
-                    modifier = Modifier
-                        .height(32.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(IosGreenDark)
+                        .background(if (isOvertime) IosOrangeDark else IosGreenDark)
                         .clickable(onClick = onSkip)
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "Skip",
+                        if (isOvertime) "Done" else "Skip",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.Black

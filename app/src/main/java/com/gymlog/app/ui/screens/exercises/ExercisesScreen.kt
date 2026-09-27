@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Unarchive
@@ -156,6 +158,14 @@ fun ExercisesScreen(
             if (uiState.isLoading) {
                 LoadingState(message = "Loading exercises...")
             } else if (uiState.exercises.isEmpty()) {
+                if (uiState.fallbackMatchCount > 0 && uiState.selectedMuscleGroup != null) {
+                    CategoryFallbackBanner(
+                        categoryName = uiState.selectedMuscleGroup!!.displayName,
+                        matchCount = uiState.fallbackMatchCount,
+                        onClearCategory = { viewModel.onMuscleGroupSelect(null) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
                 EmptyState(
                     title = "No Exercises Found",
                     message = if (uiState.searchQuery.isNotBlank() || uiState.selectedMuscleGroup != null)
@@ -235,6 +245,64 @@ fun ExercisesScreen(
                 editingExercise = null
             }
         )
+    }
+}
+
+/**
+ * Apple-HIG styled callout banner displayed when an active category filter returns 0 results
+ * but the search query matches exercises in other categories.
+ */
+@Composable
+fun CategoryFallbackBanner(
+    categoryName: String,
+    matchCount: Int,
+    onClearCategory: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 1.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = IosBlueDark,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = "0 results in $categoryName \u2014 $matchCount found in All Exercises",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            TextButton(
+                onClick = onClearCategory,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "Show All",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = IosBlueDark,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }
 

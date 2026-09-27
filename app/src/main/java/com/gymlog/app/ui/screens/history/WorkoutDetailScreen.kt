@@ -236,13 +236,28 @@ fun WorkoutDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = "Set ${setIdx + 1}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.width(60.dp)
-                                        )
+                                        val (badgeText, badgeBg, badgeTextCol) = when (setLog.setType) {
+                                            "WARMUP" -> Triple("W", Color(0xFFFF9800).copy(alpha = 0.18f), Color(0xFFFF9800))
+                                            "DROP" -> Triple("D", Color(0xFFAB47BC).copy(alpha = 0.18f), Color(0xFFBA68C8))
+                                            "FAILURE" -> Triple("F", Color(0xFFEF5350).copy(alpha = 0.18f), Color(0xFFE57373))
+                                            else -> Triple("${setIdx + 1}", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface)
+                                        }
+
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = badgeBg,
+                                            modifier = Modifier.size(24.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = badgeText,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = badgeTextCol
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(10.dp))
                                         Text(
                                             text = "$displayWeight × ${setLog.reps} reps",
                                             style = MaterialTheme.typography.bodyMedium,
@@ -391,6 +406,7 @@ fun WorkoutDetailScreen(
             mutableStateOf(UnitConverter.formatWeightValueOnly(setLog.weightKg, uiState.weightUnit))
         }
         var repsInput by remember { mutableStateOf(setLog.reps.toString()) }
+        var selectedSetType by remember { mutableStateOf(setLog.setType) }
 
         AlertDialog(
             onDismissRequest = { editingSet = null },
@@ -409,8 +425,47 @@ fun WorkoutDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .imePadding(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    Text(
+                        text = "Set Type",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            "WORKING" to "Normal",
+                            "WARMUP" to "Warm-up",
+                            "DROP" to "Drop",
+                            "FAILURE" to "Failure"
+                        ).forEach { (type, label) ->
+                            val isSelected = selectedSetType == type
+                            Surface(
+                                onClick = { selectedSetType = type },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isSelected) IosBlueDark else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
                     SafeDecimalInputField(
                         value = weightInput,
                         onValueChange = { weightInput = it },
@@ -428,7 +483,7 @@ fun WorkoutDetailScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.updateSet(setLog.id, weightInput, repsInput)
+                        viewModel.updateSet(setLog.id, weightInput, repsInput, selectedSetType)
                         editingSet = null
                     }
                 ) {

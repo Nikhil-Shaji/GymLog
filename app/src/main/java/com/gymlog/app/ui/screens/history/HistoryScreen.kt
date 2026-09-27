@@ -1,5 +1,6 @@
 package com.gymlog.app.ui.screens.history
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -40,9 +42,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gymlog.app.data.local.dao.CompletedSessionSummary
@@ -53,6 +57,8 @@ import com.gymlog.app.ui.components.EmptyState
 import com.gymlog.app.ui.components.IosGroupedCard
 import com.gymlog.app.ui.components.IosLargeTitleHeader
 import com.gymlog.app.ui.components.LoadingState
+import com.gymlog.app.ui.components.MonthlyCalendarHeatmapCard
+import com.gymlog.app.ui.components.WeeklySetProgressCard
 import com.gymlog.app.ui.theme.IosBlueDark
 import com.gymlog.app.ui.theme.IosGreenDark
 import com.gymlog.app.ui.theme.IosOrangeDark
@@ -75,13 +81,6 @@ fun HistoryScreen(
     ) { padding ->
         if (uiState.isLoading) {
             LoadingState(message = "Loading history...")
-        } else if (uiState.sessions.isEmpty()) {
-            EmptyState(
-                title = "No Workouts Logged Yet",
-                message = "Complete your first workout to see your training log and stats.",
-                icon = Icons.Default.CalendarMonth,
-                modifier = Modifier.padding(padding)
-            )
         } else {
             LazyColumn(
                 modifier = Modifier
@@ -99,13 +98,85 @@ fun HistoryScreen(
                     )
                 }
 
-                items(uiState.sessions, key = { it.id }) { session ->
-                    IosHistorySessionCard(
-                        session = session,
-                        unit = uiState.weightUnit,
-                        onClick = { onSessionClick(session.id) },
-                        onDelete = { sessionToDelete = session }
+                // Weekly Set Target Ring
+                item {
+                    WeeklySetProgressCard(
+                        completedSets = uiState.weeklyCompletedSets,
+                        targetSets = uiState.weeklySetTarget
                     )
+                }
+
+                // Monthly Calendar Heatmap Card
+                item {
+                    MonthlyCalendarHeatmapCard(
+                        yearMonth = uiState.currentMonth,
+                        workoutDays = uiState.monthWorkouts,
+                        onPreviousMonth = { viewModel.previousMonth() },
+                        onNextMonth = { viewModel.nextMonth() },
+                        onDayClick = onSessionClick
+                    )
+                }
+
+                item {
+                    Text(
+                        text = "COMPLETED WORKOUTS",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        letterSpacing = 0.5.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+
+                if (uiState.sessions.isEmpty()) {
+                    item {
+                        IosGroupedCard {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 32.dp, horizontal = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CalendarMonth,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "No Workouts Logged Yet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Complete your first workout to see your training history here.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(uiState.sessions, key = { it.id }) { session ->
+                        IosHistorySessionCard(
+                            session = session,
+                            unit = uiState.weightUnit,
+                            onClick = { onSessionClick(session.id) },
+                            onDelete = { sessionToDelete = session }
+                        )
+                    }
                 }
 
                 item { Spacer(modifier = Modifier.height(28.dp)) }

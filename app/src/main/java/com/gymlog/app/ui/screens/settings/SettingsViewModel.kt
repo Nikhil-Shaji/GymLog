@@ -41,6 +41,32 @@ class SettingsViewModel(
     private val _backupEvent = MutableStateFlow<BackupEvent?>(null)
     val backupEvent: StateFlow<BackupEvent?> = _backupEvent.asStateFlow()
 
+    val restTimerSoundEnabled: StateFlow<Boolean> = com.gymlog.app.data.preferences.TimerPreferences.soundEnabledFlow
+    val restTimerVibrationEnabled: StateFlow<Boolean> = com.gymlog.app.data.preferences.TimerPreferences.vibrationEnabledFlow
+    val weeklySetTarget: StateFlow<Int> = com.gymlog.app.data.preferences.UserPreferences.weeklySetTargetFlow
+    val userName: StateFlow<String?> = com.gymlog.app.data.preferences.UserPreferences.userNameFlow
+    val showDailyQuote: StateFlow<Boolean> = com.gymlog.app.data.preferences.UserPreferences.showDailyQuoteFlow
+
+    fun setUserName(context: android.content.Context, name: String?) {
+        com.gymlog.app.data.preferences.UserPreferences.setUserName(context, name)
+    }
+
+    fun setShowDailyQuote(context: android.content.Context, show: Boolean) {
+        com.gymlog.app.data.preferences.UserPreferences.setShowDailyQuote(context, show)
+    }
+
+    fun setRestTimerSoundEnabled(context: android.content.Context, enabled: Boolean) {
+        com.gymlog.app.data.preferences.TimerPreferences.setSoundEnabled(context, enabled)
+    }
+
+    fun setRestTimerVibrationEnabled(context: android.content.Context, enabled: Boolean) {
+        com.gymlog.app.data.preferences.TimerPreferences.setVibrationEnabled(context, enabled)
+    }
+
+    fun setWeeklySetTarget(context: android.content.Context, target: Int) {
+        com.gymlog.app.data.preferences.UserPreferences.setWeeklySetTarget(context, target)
+    }
+
     fun setWeightUnit(unit: WeightUnit) {
         viewModelScope.launch {
             settingsRepository.setWeightUnit(unit)
@@ -62,6 +88,27 @@ class SettingsViewModel(
     fun setKeepScreenOn(keepOn: Boolean) {
         viewModelScope.launch {
             settingsRepository.setKeepScreenOn(keepOn)
+        }
+    }
+
+    fun setBarWeight(weightKg: Double) {
+        viewModelScope.launch {
+            settingsRepository.setBarWeight(weightKg)
+        }
+    }
+
+    fun togglePlate(plateKg: Double, isEnabled: Boolean) {
+        viewModelScope.launch {
+            val currentPlates = settings.value.getAvailablePlatesList().toMutableList()
+            if (isEnabled) {
+                if (!currentPlates.contains(plateKg)) {
+                    currentPlates.add(plateKg)
+                    currentPlates.sortDescending()
+                }
+            } else {
+                currentPlates.remove(plateKg)
+            }
+            settingsRepository.setAvailablePlates(currentPlates)
         }
     }
 

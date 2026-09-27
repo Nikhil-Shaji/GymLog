@@ -33,4 +33,10 @@ interface SettingsDao {
 
     @Query("UPDATE user_settings SET keepScreenOn = :keepOn WHERE id = 1")
     suspend fun updateKeepScreenOn(keepOn: Boolean)
+
+    @Query("UPDATE user_settings SET barWeightKg = :barWeightKg WHERE id = 1")
+    suspend fun updateBarWeight(barWeightKg: Double)
+
+    @Query("UPDATE user_settings SET availablePlatesKg = :platesCsv WHERE id = 1")
+    suspend fun updateAvailablePlates(platesCsv: String)
 }

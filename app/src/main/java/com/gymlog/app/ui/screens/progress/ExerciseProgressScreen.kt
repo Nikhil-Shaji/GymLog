@@ -44,6 +44,7 @@ import com.gymlog.app.ui.components.EmptyState
 import com.gymlog.app.ui.components.IosGroupedCard
 import com.gymlog.app.ui.components.IosSegmentedControl
 import com.gymlog.app.ui.components.LoadingState
+import com.gymlog.app.ui.components.bodydiagram.BodyMuscleDiagramCard
 import com.gymlog.app.ui.theme.IosBlueDark
 import com.gymlog.app.ui.theme.IosOrangeDark
 import java.text.SimpleDateFormat
@@ -122,6 +123,12 @@ fun ExerciseProgressScreen(
             LoadingState(message = "Loading progress...")
         } else {
             val unit = uiState.weightUnit
+            val primaryMuscles = remember(uiState.exercise) {
+                uiState.exercise?.primaryMuscleRegions()?.toSet() ?: emptySet()
+            }
+            val secondaryMuscles = remember(uiState.exercise) {
+                uiState.exercise?.secondaryMuscleRegions()?.toSet() ?: emptySet()
+            }
 
             LazyColumn(
                 modifier = Modifier
@@ -131,6 +138,17 @@ fun ExerciseProgressScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 item { Spacer(modifier = Modifier.height(4.dp)) }
+
+                // Muscle Activation Diagram Card
+                if (primaryMuscles.isNotEmpty() || secondaryMuscles.isNotEmpty()) {
+                    item {
+                        BodyMuscleDiagramCard(
+                            primaryMuscles = primaryMuscles,
+                            secondaryMuscles = secondaryMuscles,
+                            title = "TARGET MUSCLES"
+                        )
+                    }
+                }
 
                 // PR Highlights Inset Card
                 item {

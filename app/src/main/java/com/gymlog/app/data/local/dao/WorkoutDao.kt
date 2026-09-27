@@ -42,7 +42,8 @@ data class ExerciseHistoricalSet(
     val weightKg: Double,
     val reps: Int,
     val rpe: Double?,
-    val isDone: Boolean
+    val isDone: Boolean,
+    val setType: String = "WORKING"
 )
 
 @Dao
@@ -137,6 +138,9 @@ interface WorkoutDao {
     @Query("UPDATE set_logs SET weightKg = :weightKg, reps = :reps, rpe = :rpe, isDone = :isDone WHERE id = :id")
     suspend fun updateSet(id: Long, weightKg: Double, reps: Int, rpe: Double?, isDone: Boolean)
 
+    @Query("UPDATE set_logs SET setType = :setType WHERE id = :id")
+    suspend fun updateSetType(id: Long, setType: String)
+
     @Query("DELETE FROM set_logs WHERE id = :id")
     suspend fun deleteSetLog(id: Long)
 
@@ -144,8 +148,8 @@ interface WorkoutDao {
     @Query("""
         SELECT s.id, s.routineId, s.name, s.startTimeMillis, s.endTimeMillis, s.note,
                COUNT(sl.id) as totalSets,
-               SUM(CASE WHEN sl.isDone = 1 THEN 1 ELSE 0 END) as completedSets,
-               SUM(CASE WHEN sl.isDone = 1 THEN (sl.weightKg * sl.reps) ELSE 0.0 END) as totalVolumeKg,
+               SUM(CASE WHEN sl.isDone = 1 AND sl.setType != 'WARMUP' THEN 1 ELSE 0 END) as completedSets,
+               SUM(CASE WHEN sl.isDone = 1 AND sl.setType != 'WARMUP' THEN (sl.weightKg * sl.reps) ELSE 0.0 END) as totalVolumeKg,
                COUNT(DISTINCT se.id) as exerciseCount
         FROM workout_sessions s
         LEFT JOIN session_exercises se ON s.id = se.sessionId
@@ -155,6 +159,28 @@ interface WorkoutDao {
         ORDER BY s.startTimeMillis DESC
     """)
     fun getCompletedSessionsSummaryFlow(): Flow<List<CompletedSessionSummary>>
+
+    // --- Activity & Heatmap Queries ---
+    @Query("""
+        SELECT * FROM workout_sessions
+        WHERE status = 'COMPLETED'
+          AND startTimeMillis >= :startEpochMillis
+          AND startTimeMillis < :endEpochMillis
+        ORDER BY startTimeMillis ASC
+    """)
+    fun getCompletedSessionsInRangeFlow(startEpochMillis: Long, endEpochMillis: Long): Flow<List<WorkoutSessionEntity>>
+
+    @Query("""
+        SELECT COUNT(sl.id) FROM set_logs sl
+        INNER JOIN session_exercises se ON sl.sessionExerciseId = se.id
+        INNER JOIN workout_sessions s ON se.sessionId = s.id
+        WHERE s.status = 'COMPLETED'
+          AND sl.isDone = 1
+          AND sl.setType != 'WARMUP'
+          AND s.startTimeMillis >= :startEpochMillis
+          AND s.startTimeMillis < :endEpochMillis
+    """)
+    fun getCompletedSetsCountInRangeFlow(startEpochMillis: Long, endEpochMillis: Long): Flow<Int>
 
     // --- Last Session Hint / Autofill ---
     @Query("""
@@ -178,26 +204,28 @@ interface WorkoutDao {
     // --- Progress & Chart Queries ---
     @Query("""
         SELECT s.id as sessionId, s.startTimeMillis as sessionStartTime,
-               sl.weightKg, sl.reps, sl.rpe, sl.isDone
+               sl.weightKg, sl.reps, sl.rpe, sl.isDone, sl.setType
         FROM set_logs sl
         INNER JOIN session_exercises se ON sl.sessionExerciseId = se.id
         INNER JOIN workout_sessions s ON se.sessionId = s.id
         WHERE se.exerciseId = :exerciseId
           AND s.status = 'COMPLETED'
           AND sl.isDone = 1
+          AND sl.setType != 'WARMUP'
         ORDER BY s.startTimeMillis ASC, sl.setOrder ASC
     """)
     fun getAllCompletedSetsForExerciseFlow(exerciseId: Long): Flow<List<ExerciseHistoricalSet>>
 
     @Query("""
         SELECT s.id as sessionId, s.startTimeMillis as sessionStartTime,
-               sl.weightKg, sl.reps, sl.rpe, sl.isDone
+               sl.weightKg, sl.reps, sl.rpe, sl.isDone, sl.setType
         FROM set_logs sl
         INNER JOIN session_exercises se ON sl.sessionExerciseId = se.id
         INNER JOIN workout_sessions s ON se.sessionId = s.id
         WHERE se.exerciseId = :exerciseId
           AND s.status = 'COMPLETED'
           AND sl.isDone = 1
+          AND sl.setType != 'WARMUP'
         ORDER BY s.startTimeMillis ASC, sl.setOrder ASC
     """)
     suspend fun getAllCompletedSetsForExerciseSync(exerciseId: Long): List<ExerciseHistoricalSet>

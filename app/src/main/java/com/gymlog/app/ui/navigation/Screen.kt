@@ -15,5 +15,6 @@ sealed class Screen(val route: String) {
     data object ExerciseProgress : Screen("exercise_progress/{exerciseId}") {
         fun createRoute(exerciseId: Long) = "exercise_progress/$exerciseId"
     }
+    data object BodyMetrics : Screen("body_metrics")
     data object Settings : Screen("settings")
 }

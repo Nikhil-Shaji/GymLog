@@ -49,6 +49,14 @@ class WorkoutRepository(
         return workoutDao.getAllSetsForSessionSync(sessionId)
     }
 
+    fun getCompletedSessionsInRange(startEpochMillis: Long, endEpochMillis: Long): Flow<List<WorkoutSessionEntity>> {
+        return workoutDao.getCompletedSessionsInRangeFlow(startEpochMillis, endEpochMillis)
+    }
+
+    fun getCompletedSetsCountInRange(startEpochMillis: Long, endEpochMillis: Long): Flow<Int> {
+        return workoutDao.getCompletedSetsCountInRangeFlow(startEpochMillis, endEpochMillis)
+    }
+
     /**
      * Starts a new workout session from a routine or as an empty workout.
      */
@@ -77,12 +85,11 @@ class WorkoutRepository(
                 val targetSets = if (re.targetSets > 0) re.targetSets else 3
 
                 val initialSets = (0 until targetSets).map { setIndex ->
-                    val prevSet = prevSets.getOrNull(setIndex)
                     SetLogEntity(
                         sessionExerciseId = sessionExerciseId,
                         setOrder = setIndex,
-                        weightKg = prevSet?.weightKg ?: 0.0,
-                        reps = prevSet?.reps ?: re.targetRepMin,
+                        weightKg = 0.0,
+                        reps = 0,
                         rpe = null,
                         isDone = false
                     )
@@ -101,17 +108,16 @@ class WorkoutRepository(
                 orderIndex = currentExerciseCount
             )
         )
-        // Check for previous completed session's sets
+        // Check for previous completed session's sets to determine default set count
         val prevSets = workoutDao.getLastCompletedSetsForExercise(exerciseId)
         val defaultSets = if (prevSets.isNotEmpty()) prevSets.size else 3
 
         val initialSets = (0 until defaultSets).map { setIndex ->
-            val prevSet = prevSets.getOrNull(setIndex)
             SetLogEntity(
                 sessionExerciseId = sessionExerciseId,
                 setOrder = setIndex,
-                weightKg = prevSet?.weightKg ?: 0.0,
-                reps = prevSet?.reps ?: 10,
+                weightKg = 0.0,
+                reps = 0,
                 rpe = null,
                 isDone = false
             )
@@ -124,7 +130,13 @@ class WorkoutRepository(
         workoutDao.deleteSessionExercise(sessionExerciseId)
     }
 
-    suspend fun addSetToExercise(sessionExerciseId: Long, currentSetCount: Int, defaultWeight: Double, defaultReps: Int): Long {
+    suspend fun addSetToExercise(
+        sessionExerciseId: Long,
+        currentSetCount: Int,
+        defaultWeight: Double,
+        defaultReps: Int,
+        setType: String = "WORKING"
+    ): Long {
         return workoutDao.insertSetLog(
             SetLogEntity(
                 sessionExerciseId = sessionExerciseId,
@@ -132,7 +144,8 @@ class WorkoutRepository(
                 weightKg = defaultWeight,
                 reps = defaultReps,
                 rpe = null,
-                isDone = false
+                isDone = false,
+                setType = setType
             )
         )
     }
@@ -143,6 +156,10 @@ class WorkoutRepository(
 
     suspend fun updateSet(setId: Long, weightKg: Double, reps: Int, rpe: Double?, isDone: Boolean) {
         workoutDao.updateSet(setId, weightKg, reps, rpe, isDone)
+    }
+
+    suspend fun updateSetType(setId: Long, setType: String) {
+        workoutDao.updateSetType(setId, setType)
     }
 
     suspend fun updateSessionNote(sessionId: Long, note: String) {
@@ -186,6 +203,10 @@ class WorkoutRepository(
 
             var exerciseHadPR = false
             for (set in exSets) {
+                // Warm-up sets do not count toward completed working sets count, volume, or PRs!
+                if (set.setType == "WARMUP") {
+                    continue
+                }
                 completedSets++
                 totalVolume += (set.weightKg * set.reps)
                 val pr = PRDetector.detectPR(existingPRs, SetLogRecord(set.weightKg, set.reps))

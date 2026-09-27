@@ -7,6 +7,7 @@ import com.gymlog.app.data.local.entities.ExerciseEntity
 import com.gymlog.app.data.repository.ExerciseRepository
 import com.gymlog.app.domain.model.Equipment
 import com.gymlog.app.domain.model.MuscleGroup
+import com.gymlog.app.domain.search.ExerciseSearch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +20,8 @@ data class ExercisesUiState(
     val searchQuery: String = "",
     val selectedMuscleGroup: MuscleGroup? = null,
     val showArchived: Boolean = false,
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    val fallbackMatchCount: Int = 0
 )
 
 class ExercisesViewModel(
@@ -36,18 +38,37 @@ class ExercisesViewModel(
         _selectedMuscleGroup,
         _showArchived
     ) { exercises, query, muscleGroup, showArchived ->
-        val filtered = exercises.filter { ex ->
-            val matchesArchive = if (showArchived) true else !ex.isArchived
-            val matchesMuscle = muscleGroup == null || ex.muscleGroup.equals(muscleGroup.name, ignoreCase = true)
-            val matchesQuery = query.isBlank() || ex.name.contains(query, ignoreCase = true)
-            matchesArchive && matchesMuscle && matchesQuery
+        val activeList = exercises.filter { ex ->
+            if (showArchived) true else !ex.isArchived
         }
+
+        val searchOnlyMatches = if (query.isBlank()) {
+            activeList
+        } else {
+            activeList.filter { ex -> ExerciseSearch.matches(ex.name, query) }
+        }
+
+        val filtered = if (muscleGroup == null) {
+            searchOnlyMatches
+        } else {
+            searchOnlyMatches.filter { ex ->
+                ex.muscleGroup.equals(muscleGroup.name, ignoreCase = true)
+            }
+        }
+
+        val fallbackCount = if (muscleGroup != null && query.isNotBlank() && filtered.isEmpty()) {
+            searchOnlyMatches.size
+        } else {
+            0
+        }
+
         ExercisesUiState(
             exercises = filtered,
             searchQuery = query,
             selectedMuscleGroup = muscleGroup,
             showArchived = showArchived,
-            isLoading = false
+            isLoading = false,
+            fallbackMatchCount = fallbackCount
         )
     }.stateIn(
         scope = viewModelScope,
@@ -70,6 +91,15 @@ class ExercisesViewModel(
     fun addCustomExercise(name: String, muscleGroup: MuscleGroup, equipment: Equipment, restSeconds: Int) {
         viewModelScope.launch {
             if (name.isNotBlank()) {
+                val (prim, sec) = when (muscleGroup) {
+                    MuscleGroup.CHEST -> "chest" to "front_delts,triceps"
+                    MuscleGroup.BACK -> "lats,traps" to "biceps,rear_delts"
+                    MuscleGroup.LEGS -> "quads,hamstrings,glutes" to "calves"
+                    MuscleGroup.SHOULDERS -> "front_delts,side_delts,rear_delts" to "traps,triceps"
+                    MuscleGroup.ARMS -> "biceps,triceps" to "forearms"
+                    MuscleGroup.CORE -> "abs,obliques" to ""
+                    else -> "" to ""
+                }
                 exerciseRepository.addExercise(
                     ExerciseEntity(
                         name = name.trim(),
@@ -77,7 +107,9 @@ class ExercisesViewModel(
                         equipment = equipment.name,
                         isCustom = true,
                         isArchived = false,
-                        defaultRestSeconds = restSeconds
+                        defaultRestSeconds = restSeconds,
+                        primaryMuscles = prim,
+                        secondaryMuscles = sec
                     )
                 )
             }

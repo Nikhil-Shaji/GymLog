@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import com.gymlog.app.domain.search.ExerciseSearch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -422,7 +423,7 @@ fun AddExerciseBottomSheet(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val filtered = exercises.filter {
-        searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true)
+        ExerciseSearch.matches(it.name, searchQuery)
     }
 
     ModalBottomSheet(

@@ -2,6 +2,7 @@ package com.gymlog.app.di
 
 import android.content.Context
 import com.gymlog.app.data.local.AppDatabase
+import com.gymlog.app.data.repository.BodyMetricRepository
 import com.gymlog.app.data.repository.ExerciseRepository
 import com.gymlog.app.data.repository.RoutineRepository
 import com.gymlog.app.data.repository.ScheduleRepository
@@ -15,6 +16,7 @@ interface AppContainer {
     val workoutRepository: WorkoutRepository
     val scheduleRepository: ScheduleRepository
     val settingsRepository: SettingsRepository
+    val bodyMetricRepository: BodyMetricRepository
 }
 
 class DefaultAppContainer(private val context: Context) : AppContainer {
@@ -40,5 +42,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val settingsRepository: SettingsRepository by lazy {
         SettingsRepository(database.settingsDao())
+    }
+
+    override val bodyMetricRepository: BodyMetricRepository by lazy {
+        BodyMetricRepository(database.bodyMetricDao())
     }
 }

@@ -121,6 +121,7 @@ object JsonBackupManager {
                                     put("reps", st.reps)
                                     if (st.rpe != null) put("rpe", st.rpe) else put("rpe", JSONObject.NULL)
                                     put("isDone", st.isDone)
+                                    put("setType", st.setType)
                                 }
                                 setsArray.put(stObj)
                             }
@@ -306,6 +307,8 @@ object JsonBackupManager {
                                     val stList = mutableListOf<SetLogEntity>()
                                     for (k in 0 until stArray.length()) {
                                         val stObj = stArray.getJSONObject(k)
+                                        val rawSetType = stObj.optString("setType", "WORKING")
+                                        val validSetType = if (com.gymlog.app.domain.model.SetType.isValid(rawSetType)) rawSetType else "WORKING"
                                         stList.add(
                                             SetLogEntity(
                                                 sessionExerciseId = seId,
@@ -313,7 +316,8 @@ object JsonBackupManager {
                                                 weightKg = stObj.optDouble("weightKg", 0.0),
                                                 reps = stObj.optInt("reps", 0),
                                                 rpe = if (stObj.isNull("rpe")) null else stObj.getDouble("rpe"),
-                                                isDone = stObj.optBoolean("isDone", true)
+                                                isDone = stObj.optBoolean("isDone", true),
+                                                setType = validSetType
                                             )
                                         )
                                     }

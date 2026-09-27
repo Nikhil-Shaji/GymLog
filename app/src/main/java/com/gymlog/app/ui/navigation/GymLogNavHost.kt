@@ -43,6 +43,8 @@ import androidx.navigation.navArgument
 import com.gymlog.app.di.AppContainer
 import com.gymlog.app.ui.screens.activeworkout.ActiveWorkoutScreen
 import com.gymlog.app.ui.screens.activeworkout.ActiveWorkoutViewModel
+import com.gymlog.app.ui.screens.bodymetrics.BodyMetricsScreen
+import com.gymlog.app.ui.screens.bodymetrics.BodyMetricsViewModel
 import com.gymlog.app.ui.screens.exercises.ExercisesScreen
 import com.gymlog.app.ui.screens.exercises.ExercisesViewModel
 import com.gymlog.app.ui.screens.history.HistoryScreen
@@ -239,6 +241,19 @@ fun GymLogNavHost(
                 )
             }
 
+            composable(Screen.BodyMetrics.route) {
+                val vm: BodyMetricsViewModel = viewModel(
+                    factory = BodyMetricsViewModel.provideFactory(
+                        container.bodyMetricRepository,
+                        container.settingsRepository
+                    )
+                )
+                BodyMetricsScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
             composable(Screen.Settings.route) {
                 val vm: SettingsViewModel = viewModel(
                     factory = SettingsViewModel.provideFactory(
@@ -246,7 +261,10 @@ fun GymLogNavHost(
                         container.database
                     )
                 )
-                SettingsScreen(viewModel = vm)
+                SettingsScreen(
+                    viewModel = vm,
+                    onNavigateToBodyMetrics = { navController.navigate(Screen.BodyMetrics.route) }
+                )
             }
         }
     }

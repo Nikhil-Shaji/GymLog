@@ -23,6 +23,24 @@ object TimerMath {
     }
 
     /**
+     * Calculates overtime seconds elapsed after reaching target elapsedRealtime millis.
+     */
+    fun calculateOvertimeSeconds(targetElapsedMillis: Long, currentElapsedMillis: Long): Int {
+        val diff = currentElapsedMillis - targetElapsedMillis
+        return if (diff <= 0L) 0 else (diff / 1000L).toInt()
+    }
+
+    /**
+     * Formats overtime seconds into "+M:SS" (e.g. "+0:15", "+0:30", "+1:05").
+     */
+    fun formatOvertimeMMSS(overtimeSeconds: Int): String {
+        val bounded = max(0, overtimeSeconds)
+        val minutes = bounded / 60
+        val seconds = bounded % 60
+        return String.format(Locale.US, "+%d:%02d", minutes, seconds)
+    }
+
+    /**
      * Formats elapsed workout duration milliseconds into HH:MM:SS or MM:SS.
      */
     fun formatDuration(durationMillis: Long): String {

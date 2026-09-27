@@ -22,6 +22,7 @@ data class SetLogEntity(
     val id: Long = 0,
     val sessionExerciseId: Long,
     val setOrder: Int,
+    val setType: String = "WORKING",
     val weightKg: Double,
     val reps: Int,
     val rpe: Double? = null,
