@@ -1,0 +1,82 @@
+package com.gymlog.app.ui.components.bodydiagram3d
+
+import android.annotation.SuppressLint
+import android.opengl.GLSurfaceView
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.viewinterop.AndroidView
+import com.gymlog.app.domain.model.MuscleRegion
+
+@SuppressLint("ClickableViewAccessibility")
+@Composable
+fun MuscleMap3DView(
+    modifier: Modifier = Modifier,
+    selectedRegion: MuscleRegion? = null,
+    highlightedRegions: Map<MuscleRegion, MuscleRole> = emptyMap(),
+    onFpsUpdate: ((Float) -> Unit)? = null
+) {
+    var renderer by remember { mutableStateOf<MuscleRenderer3D?>(null) }
+    var glView by remember { mutableStateOf<GLSurfaceView?>(null) }
+
+    var rotX by remember { mutableFloatStateOf(0f) }
+    var rotY by remember { mutableFloatStateOf(0f) }
+    var distance by remember { mutableFloatStateOf(2.6f) }
+
+    LaunchedEffect(selectedRegion, highlightedRegions) {
+        renderer?.selectedRegion = selectedRegion
+        renderer?.highlightedRegions = highlightedRegions
+        glView?.requestRender()
+    }
+
+    Box(
+        modifier = modifier
+            .pointerInput(Unit) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    // Drag rotation
+                    rotY += pan.x * 0.5f
+                    rotX = (rotX + pan.y * 0.5f).coerceIn(-60f, 60f)
+
+                    // Zoom
+                    distance = (distance / zoom).coerceIn(1.5f, 4.5f)
+
+                    renderer?.let {
+                        it.rotationY = rotY
+                        it.rotationX = rotX
+                        it.cameraDistance = distance
+                    }
+                    glView?.requestRender()
+                }
+            }
+    ) {
+        AndroidView(
+            factory = { context ->
+                GLSurfaceView(context).apply {
+                    setEGLContextClientVersion(2)
+                    val r = MuscleRenderer3D(context, onFpsUpdate).also {
+                        it.rotationX = rotX
+                        it.rotationY = rotY
+                        it.cameraDistance = distance
+                        it.selectedRegion = selectedRegion
+                        it.highlightedRegions = highlightedRegions
+                    }
+                    renderer = r
+                    setRenderer(r)
+                    renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+                    glView = this
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}

@@ -17,4 +17,5 @@ sealed class Screen(val route: String) {
     }
     data object BodyMetrics : Screen("body_metrics")
     data object Settings : Screen("settings")
+    data object Spike3D : Screen("spike_3d")
 }

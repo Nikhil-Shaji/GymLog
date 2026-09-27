@@ -263,7 +263,14 @@ fun GymLogNavHost(
                 )
                 SettingsScreen(
                     viewModel = vm,
-                    onNavigateToBodyMetrics = { navController.navigate(Screen.BodyMetrics.route) }
+                    onNavigateToBodyMetrics = { navController.navigate(Screen.BodyMetrics.route) },
+                    onNavigateToSpike3D = { navController.navigate(Screen.Spike3D.route) }
+                )
+            }
+
+            composable(Screen.Spike3D.route) {
+                com.gymlog.app.ui.screens.spike3d.Spike3DMuscleMapScreen(
+                    onBack = { navController.popBackStack() }
                 )
             }
         }

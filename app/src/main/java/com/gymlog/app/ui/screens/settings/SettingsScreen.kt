@@ -83,7 +83,8 @@ import com.gymlog.app.ui.theme.IosRedDark
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    onNavigateToBodyMetrics: () -> Unit = {}
+    onNavigateToBodyMetrics: () -> Unit = {},
+    onNavigateToSpike3D: () -> Unit = {}
 ) {
     val settings by viewModel.settings.collectAsState()
     val backupEvent by viewModel.backupEvent.collectAsState()
@@ -623,6 +624,24 @@ fun SettingsScreen(
                             iconBackground = Color(0xFF636366),
                             showChevron = false,
                             showDivider = false
+                        )
+                    }
+                }
+            }
+
+            // Section 5: Developer / Labs Spike
+            item {
+                Column {
+                    IosSectionHeader("DEVELOPER / LABS")
+                    IosGroupedCard {
+                        IosListRow(
+                            title = "3D Muscle Map Spike",
+                            subtitle = "Interactive model & real-time benchmark",
+                            icon = Icons.Default.FitnessCenter,
+                            iconBackground = IosOrangeDark,
+                            showChevron = true,
+                            showDivider = false,
+                            onClick = onNavigateToSpike3D
                         )
                     }
                 }
