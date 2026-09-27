@@ -4,6 +4,11 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.collectAsState
+import com.gymlog.app.data.preferences.UserPreferences
+import com.gymlog.app.domain.model.MuscleMapStyle
+import com.gymlog.app.ui.components.bodydiagram3d.MuscleMap3DView
+import com.gymlog.app.ui.components.bodydiagram3d.MuscleRole
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,7 +86,8 @@ fun BodyMuscleDiagramCard(
     secondaryMuscles: Set<MuscleRegion>,
     modifier: Modifier = Modifier,
     title: String = "MUSCLE ACTIVATION",
-    initialMode: BodyViewMode = BodyViewMode.BOTH
+    initialMode: BodyViewMode = BodyViewMode.BOTH,
+    mapStyle: MuscleMapStyle = UserPreferences.muscleMapStyleFlow.collectAsState().value
 ) {
     var viewMode by remember { mutableStateOf(initialMode) }
 
@@ -92,7 +98,7 @@ fun BodyMuscleDiagramCard(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header with Segmented Control
+            // Header with Segmented Control (in 2D mode) or 3D Indicator (in 3D mode)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -106,116 +112,167 @@ fun BodyMuscleDiagramCard(
                     fontWeight = FontWeight.Bold
                 )
 
-                IosSegmentedControl(
-                    items = listOf("Both", "Front", "Back"),
-                    selectedIndex = when (viewMode) {
-                        BodyViewMode.BOTH -> 0
-                        BodyViewMode.FRONT -> 1
-                        BodyViewMode.BACK -> 2
-                    },
-                    onSelect = { index ->
-                        viewMode = when (index) {
-                            0 -> BodyViewMode.BOTH
-                            1 -> BodyViewMode.FRONT
-                            else -> BodyViewMode.BACK
-                        }
-                    },
-                    modifier = Modifier.width(180.dp)
-                )
+                if (mapStyle == MuscleMapStyle.STYLE_2D) {
+                    IosSegmentedControl(
+                        items = listOf("Both", "Front", "Back"),
+                        selectedIndex = when (viewMode) {
+                            BodyViewMode.BOTH -> 0
+                            BodyViewMode.FRONT -> 1
+                            BodyViewMode.BACK -> 2
+                        },
+                        onSelect = { index ->
+                            viewMode = when (index) {
+                                0 -> BodyViewMode.BOTH
+                                1 -> BodyViewMode.FRONT
+                                else -> BodyViewMode.BACK
+                            }
+                        },
+                        modifier = Modifier.width(180.dp)
+                    )
+                } else {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "3D VIEWPORT",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Body Diagram View
-            AnimatedContent(
-                targetState = viewMode,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "bodyViewTransition"
-            ) { mode ->
-                when (mode) {
-                    BodyViewMode.BOTH -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(260.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.weight(1f)
+            if (mapStyle == MuscleMapStyle.STYLE_3D) {
+                // 3D Viewport View
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(290.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF141416))
+                ) {
+                    val highlighted = remember(primaryMuscles, secondaryMuscles) {
+                        val map = mutableMapOf<MuscleRegion, MuscleRole>()
+                        primaryMuscles.forEach { map[it] = MuscleRole.PRIMARY }
+                        secondaryMuscles.forEach { if (!map.containsKey(it)) map[it] = MuscleRole.SECONDARY }
+                        map
+                    }
+                    MuscleMap3DView(
+                        modifier = Modifier.fillMaxSize(),
+                        highlightedRegions = highlighted
+                    )
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .align(Alignment.BottomCenter)
+                    ) {
+                        Text(
+                            text = "Drag to rotate • Pinch to zoom",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.8f),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            } else {
+                // Body Diagram View
+                AnimatedContent(
+                    targetState = viewMode,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "bodyViewTransition"
+                ) { mode ->
+                    when (mode) {
+                        BodyViewMode.BOTH -> {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(260.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    SingleBodyCanvas(
+                                        isFront = true,
+                                        primaryMuscles = primaryMuscles,
+                                        secondaryMuscles = secondaryMuscles,
+                                        modifier = Modifier
+                                            .height(230.dp)
+                                            .aspectRatio(0.5f)
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Front",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    SingleBodyCanvas(
+                                        isFront = false,
+                                        primaryMuscles = primaryMuscles,
+                                        secondaryMuscles = secondaryMuscles,
+                                        modifier = Modifier
+                                            .height(230.dp)
+                                            .aspectRatio(0.5f)
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Back",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                        BodyViewMode.FRONT -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(270.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 SingleBodyCanvas(
                                     isFront = true,
                                     primaryMuscles = primaryMuscles,
                                     secondaryMuscles = secondaryMuscles,
                                     modifier = Modifier
-                                        .height(230.dp)
-                                        .aspectRatio(0.5f)
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Front",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        .fillMaxSize()
+                                        .padding(vertical = 4.dp)
                                 )
                             }
-
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.weight(1f)
+                        }
+                        BodyViewMode.BACK -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(270.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 SingleBodyCanvas(
                                     isFront = false,
                                     primaryMuscles = primaryMuscles,
                                     secondaryMuscles = secondaryMuscles,
                                     modifier = Modifier
-                                        .height(230.dp)
-                                        .aspectRatio(0.5f)
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Back",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        .fillMaxSize()
+                                        .padding(vertical = 4.dp)
                                 )
                             }
-                        }
-                    }
-                    BodyViewMode.FRONT -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(270.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            SingleBodyCanvas(
-                                isFront = true,
-                                primaryMuscles = primaryMuscles,
-                                secondaryMuscles = secondaryMuscles,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(vertical = 4.dp)
-                            )
-                        }
-                    }
-                    BodyViewMode.BACK -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(270.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            SingleBodyCanvas(
-                                isFront = false,
-                                primaryMuscles = primaryMuscles,
-                                secondaryMuscles = secondaryMuscles,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(vertical = 4.dp)
-                            )
                         }
                     }
                 }

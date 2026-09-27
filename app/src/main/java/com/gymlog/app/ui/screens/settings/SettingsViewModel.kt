@@ -46,6 +46,7 @@ class SettingsViewModel(
     val weeklySetTarget: StateFlow<Int> = com.gymlog.app.data.preferences.UserPreferences.weeklySetTargetFlow
     val userName: StateFlow<String?> = com.gymlog.app.data.preferences.UserPreferences.userNameFlow
     val showDailyQuote: StateFlow<Boolean> = com.gymlog.app.data.preferences.UserPreferences.showDailyQuoteFlow
+    val muscleMapStyle: StateFlow<com.gymlog.app.domain.model.MuscleMapStyle> = com.gymlog.app.data.preferences.UserPreferences.muscleMapStyleFlow
 
     fun setUserName(context: android.content.Context, name: String?) {
         com.gymlog.app.data.preferences.UserPreferences.setUserName(context, name)
@@ -53,6 +54,10 @@ class SettingsViewModel(
 
     fun setShowDailyQuote(context: android.content.Context, show: Boolean) {
         com.gymlog.app.data.preferences.UserPreferences.setShowDailyQuote(context, show)
+    }
+
+    fun setMuscleMapStyle(context: android.content.Context, style: com.gymlog.app.domain.model.MuscleMapStyle) {
+        com.gymlog.app.data.preferences.UserPreferences.setMuscleMapStyle(context, style)
     }
 
     fun setRestTimerSoundEnabled(context: android.content.Context, enabled: Boolean) {

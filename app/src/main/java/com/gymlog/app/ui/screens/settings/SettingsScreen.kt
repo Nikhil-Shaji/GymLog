@@ -539,6 +539,9 @@ fun SettingsScreen(
 
             // Section 3: Appearance
             item {
+                val muscleMapStyle by viewModel.muscleMapStyle.collectAsState()
+                val styleIndex = if (muscleMapStyle == com.gymlog.app.domain.model.MuscleMapStyle.STYLE_3D) 1 else 0
+
                 Column {
                     IosSectionHeader("APPEARANCE")
                     IosGroupedCard {
@@ -571,6 +574,46 @@ fun SettingsScreen(
                                         else -> ThemeMode.SYSTEM
                                     }
                                     viewModel.setThemeMode(mode)
+                                }
+                            )
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 60.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+
+                        // Muscle Map Style (2D / 3D)
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IosSettingsIconBox(icon = Icons.Default.FitnessCenter, color = IosOrangeDark)
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column {
+                                    Text(
+                                        text = "Muscle Map Style",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (muscleMapStyle == com.gymlog.app.domain.model.MuscleMapStyle.STYLE_3D) "3D Anatomical Viewport" else "2D Flat Anatomy Diagram",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            IosSegmentedControl(
+                                items = listOf("2D Diagram", "3D Model"),
+                                selectedIndex = styleIndex,
+                                onSelect = { idx ->
+                                    viewModel.setMuscleMapStyle(
+                                        context,
+                                        if (idx == 1) com.gymlog.app.domain.model.MuscleMapStyle.STYLE_3D else com.gymlog.app.domain.model.MuscleMapStyle.STYLE_2D
+                                    )
                                 }
                             )
                         }

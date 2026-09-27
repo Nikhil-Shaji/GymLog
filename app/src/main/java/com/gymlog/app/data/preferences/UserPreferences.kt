@@ -10,6 +10,7 @@ object UserPreferences {
     private const val KEY_WEEKLY_SET_TARGET = "weekly_set_target"
     private const val KEY_USER_NAME = "user_name"
     private const val KEY_SHOW_DAILY_QUOTE = "show_daily_quote"
+    private const val KEY_MUSCLE_MAP_STYLE = "muscle_map_style"
     const val DEFAULT_WEEKLY_SET_TARGET = 50
 
     private val _weeklySetTargetFlow = MutableStateFlow(DEFAULT_WEEKLY_SET_TARGET)
@@ -21,6 +22,9 @@ object UserPreferences {
     private val _showDailyQuoteFlow = MutableStateFlow(true)
     val showDailyQuoteFlow: StateFlow<Boolean> = _showDailyQuoteFlow.asStateFlow()
 
+    private val _muscleMapStyleFlow = MutableStateFlow(com.gymlog.app.domain.model.MuscleMapStyle.STYLE_2D)
+    val muscleMapStyleFlow: StateFlow<com.gymlog.app.domain.model.MuscleMapStyle> = _muscleMapStyleFlow.asStateFlow()
+
     private var isInitialized = false
 
     fun init(context: Context) {
@@ -29,6 +33,8 @@ object UserPreferences {
             _weeklySetTargetFlow.value = prefs.getInt(KEY_WEEKLY_SET_TARGET, DEFAULT_WEEKLY_SET_TARGET)
             _userNameFlow.value = prefs.getString(KEY_USER_NAME, null)?.ifBlank { null }
             _showDailyQuoteFlow.value = prefs.getBoolean(KEY_SHOW_DAILY_QUOTE, true)
+            val styleStr = prefs.getString(KEY_MUSCLE_MAP_STYLE, com.gymlog.app.domain.model.MuscleMapStyle.STYLE_2D.name)
+            _muscleMapStyleFlow.value = com.gymlog.app.domain.model.MuscleMapStyle.fromString(styleStr)
             isInitialized = true
         }
     }
@@ -66,5 +72,16 @@ object UserPreferences {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putBoolean(KEY_SHOW_DAILY_QUOTE, show).apply()
         _showDailyQuoteFlow.value = show
+    }
+
+    fun getMuscleMapStyle(context: Context): com.gymlog.app.domain.model.MuscleMapStyle {
+        init(context)
+        return _muscleMapStyleFlow.value
+    }
+
+    fun setMuscleMapStyle(context: Context, style: com.gymlog.app.domain.model.MuscleMapStyle) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_MUSCLE_MAP_STYLE, style.name).apply()
+        _muscleMapStyleFlow.value = style
     }
 }

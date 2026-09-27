@@ -18,6 +18,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.viewinterop.AndroidView
 import com.gymlog.app.domain.model.MuscleRegion
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+
 @SuppressLint("ClickableViewAccessibility")
 @Composable
 fun MuscleMap3DView(
@@ -28,15 +33,31 @@ fun MuscleMap3DView(
 ) {
     var renderer by remember { mutableStateOf<MuscleRenderer3D?>(null) }
     var glView by remember { mutableStateOf<GLSurfaceView?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    var rotX by remember { mutableFloatStateOf(0f) }
-    var rotY by remember { mutableFloatStateOf(0f) }
-    var distance by remember { mutableFloatStateOf(2.6f) }
+    var rotX by rememberSaveable { mutableFloatStateOf(0f) }
+    var rotY by rememberSaveable { mutableFloatStateOf(0f) }
+    var distance by rememberSaveable { mutableFloatStateOf(2.6f) }
 
     LaunchedEffect(selectedRegion, highlightedRegions) {
         renderer?.selectedRegion = selectedRegion
         renderer?.highlightedRegions = highlightedRegions
         glView?.requestRender()
+    }
+
+    DisposableEffect(lifecycleOwner, glView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> glView?.onResume()
+                Lifecycle.Event.ON_PAUSE -> glView?.onPause()
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            glView?.onPause()
+        }
     }
 
     Box(
@@ -63,6 +84,7 @@ fun MuscleMap3DView(
             factory = { context ->
                 GLSurfaceView(context).apply {
                     setEGLContextClientVersion(2)
+                    preserveEGLContextOnPause = true
                     val r = MuscleRenderer3D(context, onFpsUpdate).also {
                         it.rotationX = rotX
                         it.rotationY = rotY
@@ -75,6 +97,9 @@ fun MuscleMap3DView(
                     renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
                     glView = this
                 }
+            },
+            onRelease = { view ->
+                view.onPause()
             },
             modifier = Modifier.fillMaxSize()
         )

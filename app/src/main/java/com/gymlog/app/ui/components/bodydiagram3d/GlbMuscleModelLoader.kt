@@ -20,10 +20,17 @@ data class MuscleMesh(
 
 object GlbMuscleModelLoader {
 
+    @Volatile
+    private var cachedMeshes: List<MuscleMesh>? = null
+
+    @Synchronized
     fun loadModel(context: Context, assetPath: String = "models/human_muscles_17_regions.glb"): List<MuscleMesh> {
-        context.assets.open(assetPath).use { stream ->
-            return parseGlb(stream)
+        cachedMeshes?.let { return it }
+        val loaded = context.assets.open(assetPath).use { stream ->
+            parseGlb(stream)
         }
+        cachedMeshes = loaded
+        return loaded
     }
 
     fun parseGlb(inputStream: InputStream): List<MuscleMesh> {

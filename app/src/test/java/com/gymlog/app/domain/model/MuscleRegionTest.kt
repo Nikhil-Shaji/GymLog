@@ -73,4 +73,54 @@ class MuscleRegionTest {
         assertEquals(1, secondary.size)
         assertEquals(listOf(MuscleRegion.TRICEPS), secondary)
     }
+
+    @Test
+    fun testMuscleMapStyleDefaultAndParsing() {
+        assertEquals(MuscleMapStyle.STYLE_2D, MuscleMapStyle.fromString("2D"))
+        assertEquals(MuscleMapStyle.STYLE_2D, MuscleMapStyle.fromString("STYLE_2D"))
+        assertEquals(MuscleMapStyle.STYLE_2D, MuscleMapStyle.fromString(null))
+        assertEquals(MuscleMapStyle.STYLE_2D, MuscleMapStyle.fromString("unknown"))
+
+        assertEquals(MuscleMapStyle.STYLE_3D, MuscleMapStyle.fromString("3D"))
+        assertEquals(MuscleMapStyle.STYLE_3D, MuscleMapStyle.fromString("STYLE_3D"))
+        assertEquals(MuscleMapStyle.STYLE_3D, MuscleMapStyle.fromString("3d"))
+    }
+
+    @Test
+    fun testRoutineMuscleAggregationMerge() {
+        val benchPress = ExerciseEntity(
+            id = 1,
+            name = "Barbell Bench Press",
+            muscleGroup = "CHEST",
+            equipment = "BARBELL",
+            primaryMuscles = "chest",
+            secondaryMuscles = "front_delts,triceps"
+        )
+        val overheadPress = ExerciseEntity(
+            id = 2,
+            name = "Overhead Press",
+            muscleGroup = "SHOULDERS",
+            equipment = "BARBELL",
+            primaryMuscles = "front_delts,side_delts",
+            secondaryMuscles = "triceps,traps"
+        )
+
+        val exercises = listOf(benchPress, overheadPress)
+        val aggregatedPrimary = exercises.flatMap { it.primaryMuscleRegions() }.toSet()
+        // Secondary excludes anything that is already primary
+        val aggregatedSecondary = exercises.flatMap { it.secondaryMuscleRegions() }
+            .filter { it !in aggregatedPrimary }
+            .toSet()
+
+        // front_delts is primary in overheadPress, so it must be in primary and NOT in secondary
+        assertTrue(aggregatedPrimary.contains(MuscleRegion.CHEST))
+        assertTrue(aggregatedPrimary.contains(MuscleRegion.FRONT_DELTS))
+        assertTrue(aggregatedPrimary.contains(MuscleRegion.SIDE_DELTS))
+        assertEquals(3, aggregatedPrimary.size)
+
+        assertTrue(aggregatedSecondary.contains(MuscleRegion.TRICEPS))
+        assertTrue(aggregatedSecondary.contains(MuscleRegion.TRAPS))
+        assertTrue(!aggregatedSecondary.contains(MuscleRegion.FRONT_DELTS))
+        assertEquals(2, aggregatedSecondary.size)
+    }
 }

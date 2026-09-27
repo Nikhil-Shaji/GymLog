@@ -58,6 +58,7 @@ import com.gymlog.app.ui.components.EmptyState
 import com.gymlog.app.ui.components.IosGroupedCard
 import com.gymlog.app.ui.components.IosPillButton
 import com.gymlog.app.ui.components.IosSearchBar
+import com.gymlog.app.ui.components.bodydiagram.BodyMuscleDiagramCard
 import com.gymlog.app.ui.components.LoadingState
 import com.gymlog.app.ui.components.SafeIntegerInputField
 import com.gymlog.app.ui.theme.IosBlueDark
@@ -133,6 +134,20 @@ fun RoutineEditScreen(
         if (uiState.isLoading) {
             LoadingState(message = "Loading routine...")
         } else {
+            val exerciseMap = remember(uiState.availableExercises) {
+                uiState.availableExercises.associateBy { it.id }
+            }
+            val aggregatedPrimary = remember(uiState.exercises, exerciseMap) {
+                uiState.exercises.flatMap { ex ->
+                    exerciseMap[ex.exerciseId]?.primaryMuscleRegions() ?: emptyList()
+                }.toSet()
+            }
+            val aggregatedSecondary = remember(uiState.exercises, exerciseMap, aggregatedPrimary) {
+                uiState.exercises.flatMap { ex ->
+                    exerciseMap[ex.exerciseId]?.secondaryMuscleRegions() ?: emptyList()
+                }.filter { it !in aggregatedPrimary }.toSet()
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -270,6 +285,17 @@ fun RoutineEditScreen(
                                     viewModel.updateExerciseDetails(index, sets, minReps, maxReps, rest)
                                 }
                             )
+                        }
+
+                        if (aggregatedPrimary.isNotEmpty() || aggregatedSecondary.isNotEmpty()) {
+                            item {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                BodyMuscleDiagramCard(
+                                    primaryMuscles = aggregatedPrimary,
+                                    secondaryMuscles = aggregatedSecondary,
+                                    title = "ROUTINE MUSCLE COVERAGE"
+                                )
+                            }
                         }
                     }
 
