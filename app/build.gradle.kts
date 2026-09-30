@@ -13,7 +13,7 @@ android {
         applicationId = "com.gymlog.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = (System.currentTimeMillis() / 1000L).toInt()
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -33,6 +33,15 @@ android {
                 keyPassword = "gymlogpassword123"
             }
         }
+        getByName("debug") {
+            val debugKeystoreFile = rootProject.file("release/debug.keystore")
+            if (debugKeystoreFile.exists()) {
+                storeFile = debugKeystoreFile
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {
@@ -49,6 +58,7 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
