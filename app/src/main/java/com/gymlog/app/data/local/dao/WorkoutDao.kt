@@ -68,6 +68,9 @@ interface WorkoutDao {
     @Update
     suspend fun updateSession(session: WorkoutSessionEntity)
 
+    @Query("UPDATE workout_sessions SET restTimerTargetEpochMillis = :targetEpochMillis, restTimerDurationSeconds = :durationSeconds WHERE id = :sessionId")
+    suspend fun updateRestTimer(sessionId: Long, targetEpochMillis: Long?, durationSeconds: Int?)
+
     @Query("DELETE FROM workout_sessions WHERE id = :id")
     suspend fun deleteSession(id: Long)
 

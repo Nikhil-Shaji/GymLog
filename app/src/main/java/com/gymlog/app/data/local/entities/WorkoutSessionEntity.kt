@@ -25,5 +25,7 @@ data class WorkoutSessionEntity(
     val startTimeMillis: Long = System.currentTimeMillis(),
     val endTimeMillis: Long? = null,
     val note: String = "",
-    val status: String = "IN_PROGRESS" // IN_PROGRESS, COMPLETED, DISCARDED
+    val status: String = "IN_PROGRESS", // IN_PROGRESS, COMPLETED, DISCARDED
+    val restTimerTargetEpochMillis: Long? = null,
+    val restTimerDurationSeconds: Int? = null
 )

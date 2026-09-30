@@ -222,7 +222,9 @@ class WorkoutRepository(
         workoutDao.updateSession(
             session.copy(
                 endTimeMillis = endTime,
-                status = "COMPLETED"
+                status = "COMPLETED",
+                restTimerTargetEpochMillis = null,
+                restTimerDurationSeconds = null
             )
         )
 
@@ -234,6 +236,14 @@ class WorkoutRepository(
             completedSets = completedSets,
             prCount = totalPrCount
         )
+    }
+
+    suspend fun updateRestTimer(sessionId: Long, targetEpochMillis: Long?, durationSeconds: Int?) {
+        workoutDao.updateRestTimer(sessionId, targetEpochMillis, durationSeconds)
+    }
+
+    suspend fun clearRestTimer(sessionId: Long) {
+        workoutDao.updateRestTimer(sessionId, null, null)
     }
 
     suspend fun getLastCompletedSetsForExercise(exerciseId: Long): List<SetLogEntity> {
