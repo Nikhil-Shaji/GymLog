@@ -23,7 +23,8 @@ data class SingleBodyMesh(
     val normalBuffer: FloatBuffer?,
     val indexBuffer: Buffer,
     val indexCount: Int,
-    val isIndexInt: Boolean
+    val isIndexInt: Boolean,
+    val regionIds: ByteArray
 )
 
 object GlbMuscleModelLoader {
@@ -35,11 +36,22 @@ object GlbMuscleModelLoader {
     private var cachedBaseBodyMesh: SingleBodyMesh? = null
 
     @Synchronized
-    fun loadBaseBodyMesh(context: Context, assetPath: String = "models/human_body_base.glb"): SingleBodyMesh {
+    fun loadBaseBodyMesh(
+        context: Context,
+        modelPath: String = "models/human_body_base.glb",
+        regionsPath: String = "models/human_body_regions.bin"
+    ): SingleBodyMesh {
         cachedBaseBodyMesh?.let { return it }
-        val loaded = context.assets.open(assetPath).use { stream ->
+        val rawMesh = context.assets.open(modelPath).use { stream ->
             parseSingleMeshGlb(stream)
         }
+        val vertexCount = rawMesh.vertexBuffer.capacity() / 3
+        val regionIds = try {
+            context.assets.open(regionsPath).use { it.readBytes() }
+        } catch (e: Exception) {
+            ByteArray(vertexCount)
+        }
+        val loaded = rawMesh.copy(regionIds = regionIds)
         cachedBaseBodyMesh = loaded
         return loaded
     }
@@ -170,7 +182,8 @@ object GlbMuscleModelLoader {
             normalBuffer = nBuffer,
             indexBuffer = iBuffer,
             indexCount = iCount,
-            isIndexInt = isInt
+            isIndexInt = isInt,
+            regionIds = ByteArray(0)
         )
     }
 
