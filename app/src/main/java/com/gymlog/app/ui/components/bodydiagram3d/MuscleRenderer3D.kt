@@ -29,9 +29,18 @@ class MuscleRenderer3D(
     var panY: Float = 0.0f
 
     var selectedRegion: MuscleRegion? = null
-    var highlightedRegions: Map<MuscleRegion, MuscleRole> = emptyMap()
+        set(value) {
+            field = value
+            updateColors()
+        }
 
-    // STAGE 2: 17 Region debug palette mapping
+    var highlightedRegions: Map<MuscleRegion, MuscleRole> = emptyMap()
+        set(value) {
+            field = value
+            updateColors()
+        }
+
+    // STAGE 3: Dynamic per-exercise highlighting & soft glow shader
     private var baseBodyMesh: SingleBodyMesh? = null
     private var colorBuffer: FloatBuffer? = null
     private var program: Int = 0
@@ -57,26 +66,75 @@ class MuscleRenderer3D(
     private var lastFpsTimestamp = 0L
 
     companion object {
-        val DEBUG_COLORS = arrayOf(
-            floatArrayOf(0.20f, 0.21f, 0.24f), // 0: UNASSIGNED (dark slate)
-            floatArrayOf(0.92f, 0.15f, 0.15f), // 1: CHEST (Bright Red)
-            floatArrayOf(1.00f, 0.50f, 0.05f), // 2: FRONT_DELTS (Orange)
-            floatArrayOf(1.00f, 0.78f, 0.05f), // 3: SIDE_DELTS (Amber / Gold)
-            floatArrayOf(0.95f, 0.92f, 0.15f), // 4: REAR_DELTS (Bright Yellow)
-            floatArrayOf(0.45f, 0.85f, 0.20f), // 5: BICEPS (Lime / Bright Green)
-            floatArrayOf(0.00f, 0.65f, 0.65f), // 6: TRICEPS (Teal)
-            floatArrayOf(0.05f, 0.82f, 0.95f), // 7: FOREARMS (Cyan)
-            floatArrayOf(0.15f, 0.45f, 0.95f), // 8: ABS (Royal Blue)
-            floatArrayOf(0.55f, 0.20f, 0.85f), // 9: OBLIQUES (Purple)
-            floatArrayOf(0.82f, 0.18f, 0.82f), // 10: LATS (Magenta)
-            floatArrayOf(0.95f, 0.25f, 0.55f), // 11: TRAPS (Hot Pink)
-            floatArrayOf(0.55f, 0.35f, 0.25f), // 12: LOWER_BACK (Warm Brown)
-            floatArrayOf(0.22f, 0.22f, 0.85f), // 13: GLUTES (Deep Indigo)
-            floatArrayOf(0.20f, 0.80f, 0.50f), // 14: QUADS (Seafoam / Emerald)
-            floatArrayOf(0.65f, 0.08f, 0.22f), // 15: HAMSTRINGS (Maroon / Crimson)
-            floatArrayOf(1.00f, 0.38f, 0.20f), // 16: CALVES (Coral / Orange-Red)
-            floatArrayOf(0.75f, 0.42f, 0.88f), // 17: ADDUCTORS (Lavender)
+        val ID_TO_REGION = mapOf(
+            1 to MuscleRegion.CHEST,
+            2 to MuscleRegion.FRONT_DELTS,
+            3 to MuscleRegion.SIDE_DELTS,
+            4 to MuscleRegion.REAR_DELTS,
+            5 to MuscleRegion.BICEPS,
+            6 to MuscleRegion.TRICEPS,
+            7 to MuscleRegion.FOREARMS,
+            8 to MuscleRegion.ABS,
+            9 to MuscleRegion.OBLIQUES,
+            10 to MuscleRegion.LATS,
+            11 to MuscleRegion.TRAPS,
+            12 to MuscleRegion.LOWER_BACK,
+            13 to MuscleRegion.GLUTES,
+            14 to MuscleRegion.QUADS,
+            15 to MuscleRegion.HAMSTRINGS,
+            16 to MuscleRegion.CALVES,
+            17 to MuscleRegion.ADDUCTORS
         )
+
+        // Palette matching 2D map: Vibrant Green (#30D158), Amber (#FF9F0A), Neutral Slate (#7A808A)
+        val PRIMARY_COLOR = floatArrayOf(0.188f, 0.820f, 0.345f)
+        val SECONDARY_COLOR = floatArrayOf(1.000f, 0.624f, 0.039f)
+        val NEUTRAL_BODY_COLOR = floatArrayOf(0.480f, 0.500f, 0.540f)
+        val NEUTRAL_EXTREMITY_COLOR = floatArrayOf(0.240f, 0.250f, 0.280f)
+    }
+
+    private fun updateColors() {
+        val mesh = baseBodyMesh ?: return
+        val vCount = mesh.vertexBuffer.capacity() / 3
+        var cb = colorBuffer
+        if (cb == null || cb.capacity() < vCount * 4) {
+            cb = ByteBuffer.allocateDirect(vCount * 4 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            colorBuffer = cb
+        }
+        cb.clear()
+
+        for (i in 0 until vCount) {
+            val rId = if (i < mesh.regionIds.size) mesh.regionIds[i].toInt() and 0xFF else 0
+            val region = ID_TO_REGION[rId]
+
+            val role = if (region != null && region == selectedRegion) {
+                MuscleRole.PRIMARY
+            } else if (region != null) {
+                highlightedRegions[region]
+            } else {
+                null
+            }
+
+            when (role) {
+                MuscleRole.PRIMARY -> {
+                    // Vibrant Green (#30D158) with highlight strength 1.0
+                    cb.put(PRIMARY_COLOR[0]).put(PRIMARY_COLOR[1]).put(PRIMARY_COLOR[2]).put(1.0f)
+                }
+                MuscleRole.SECONDARY -> {
+                    // Amber (#FF9F0A) with highlight strength 0.65
+                    cb.put(SECONDARY_COLOR[0]).put(SECONDARY_COLOR[1]).put(SECONDARY_COLOR[2]).put(0.65f)
+                }
+                null -> {
+                    // Neutral unhighlighted (highlight strength 0.0)
+                    if (rId == 0) {
+                        cb.put(NEUTRAL_EXTREMITY_COLOR[0]).put(NEUTRAL_EXTREMITY_COLOR[1]).put(NEUTRAL_EXTREMITY_COLOR[2]).put(0.0f)
+                    } else {
+                        cb.put(NEUTRAL_BODY_COLOR[0]).put(NEUTRAL_BODY_COLOR[1]).put(NEUTRAL_BODY_COLOR[2]).put(0.0f)
+                    }
+                }
+            }
+        }
+        cb.position(0)
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -91,17 +149,7 @@ class MuscleRenderer3D(
         // Load the single continuous CC0 humanoid base mesh and region mapping
         try {
             baseBodyMesh = GlbMuscleModelLoader.loadBaseBodyMesh(context)
-            baseBodyMesh?.let { mesh ->
-                val vCount = mesh.vertexBuffer.capacity() / 3
-                val cb = ByteBuffer.allocateDirect(vCount * 4 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-                for (i in 0 until vCount) {
-                    val rId = if (i < mesh.regionIds.size) mesh.regionIds[i].toInt() and 0xFF else 0
-                    val color = DEBUG_COLORS[rId.coerceIn(0, 17)]
-                    cb.put(color[0]).put(color[1]).put(color[2]).put(1.0f)
-                }
-                cb.position(0)
-                colorBuffer = cb
-            }
+            updateColors()
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -160,7 +208,7 @@ class MuscleRenderer3D(
             GLES20.glVertexAttribPointer(aNormalLoc, 3, GLES20.GL_FLOAT, false, 0, mesh.normalBuffer)
         }
 
-        // Color attribute (STAGE 2: distinct debug colors for each of the 17 regions)
+        // Color attribute (Dynamic highlighting with glow weight in alpha)
         val cb = colorBuffer
         if (cb != null && aColorLoc >= 0) {
             cb.position(0)
@@ -168,7 +216,7 @@ class MuscleRenderer3D(
             GLES20.glVertexAttribPointer(aColorLoc, 4, GLES20.GL_FLOAT, false, 0, cb)
         }
 
-        // Draw single continuous mesh
+        // Draw single continuous mesh (1 draw call)
         mesh.indexBuffer.position(0)
         val indexType = if (mesh.isIndexInt) GLES20.GL_UNSIGNED_INT else GLES20.GL_UNSIGNED_SHORT
         GLES20.glDrawElements(GLES20.GL_TRIANGLES, mesh.indexCount, indexType, mesh.indexBuffer)
@@ -234,18 +282,27 @@ class MuscleRenderer3D(
                 
                 // 3. Hemisphere Ambient
                 float hemi = 0.5 + 0.5 * normal.y;
-                vec3 ambient = (0.24 + 0.16 * hemi) * v_Color.rgb;
+                vec3 ambient = (0.26 + 0.14 * hemi) * v_Color.rgb;
                 
-                // 4. Fresnel Rim Lighting
+                // 4. Diffuse
+                vec3 diffuse = (keyDiff * 0.60 + fillDiff * 0.22) * v_Color.rgb;
+                
+                // 5. Specular
+                vec3 specular = (keySpec * 0.15) * vec3(1.0);
+                
+                // 6. Highlighted Glow & Rim Lighting (Fresnel term on highlighted regions only)
+                float highlight = v_Color.a; // 1.0 for PRIMARY, 0.65 for SECONDARY, 0.0 for neutral
                 float NdotV = max(dot(normal, viewDir), 0.0);
                 float fresnel = pow(1.0 - NdotV, 2.5);
-                vec3 rim = fresnel * 0.22 * vec3(0.85, 0.90, 1.0);
                 
-                vec3 diffuse = (keyDiff * 0.60 + fillDiff * 0.22) * v_Color.rgb;
-                vec3 specular = (keySpec * 0.20) * vec3(1.0);
+                // Glow: vibrant colored rim glow for active muscles, subtle neutral rim for unhighlighted body
+                vec3 rimGlow = v_Color.rgb * fresnel * (0.85 * highlight + 0.12 * (1.0 - highlight));
                 
-                vec3 finalColor = ambient + diffuse + specular + rim;
-                gl_FragColor = vec4(finalColor, v_Color.a);
+                // Emissive core luminance for highlighted muscles to pop clearly against dark background
+                vec3 emissive = v_Color.rgb * (0.30 * highlight);
+                
+                vec3 finalColor = ambient + diffuse + specular + rimGlow + emissive;
+                gl_FragColor = vec4(finalColor, 1.0);
             }
         """.trimIndent()
 

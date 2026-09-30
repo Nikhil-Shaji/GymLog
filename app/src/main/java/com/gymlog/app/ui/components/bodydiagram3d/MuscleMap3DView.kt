@@ -23,6 +23,37 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
+private val POSTERIOR_REGIONS = setOf(
+    MuscleRegion.TRAPS,
+    MuscleRegion.LATS,
+    MuscleRegion.LOWER_BACK,
+    MuscleRegion.GLUTES,
+    MuscleRegion.HAMSTRINGS,
+    MuscleRegion.CALVES,
+    MuscleRegion.REAR_DELTS,
+    MuscleRegion.TRICEPS
+)
+
+fun isPosteriorOriented(highlighted: Map<MuscleRegion, MuscleRole>, selected: MuscleRegion?): Boolean {
+    if (selected != null) {
+        return selected in POSTERIOR_REGIONS
+    }
+    val primaries = highlighted.filter { it.value == MuscleRole.PRIMARY }.keys
+    if (primaries.isNotEmpty()) {
+        val posteriorCount = primaries.count { it in POSTERIOR_REGIONS }
+        return posteriorCount * 2 >= primaries.size
+    }
+    val secondaries = highlighted.filter { it.value == MuscleRole.SECONDARY }.keys
+    if (secondaries.isNotEmpty()) {
+        val posteriorCount = secondaries.count { it in POSTERIOR_REGIONS }
+        return posteriorCount * 2 >= secondaries.size
+    }
+    return false
+}
+
+private const val DEFAULT_CAMERA_DISTANCE = 2.55f
+private const val DEFAULT_PAN_Y = 0.0f
+
 @SuppressLint("ClickableViewAccessibility")
 @Composable
 fun MuscleMap3DView(
@@ -35,13 +66,24 @@ fun MuscleMap3DView(
     var glView by remember { mutableStateOf<GLSurfaceView?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var rotX by rememberSaveable { mutableFloatStateOf(0f) }
-    var rotY by rememberSaveable { mutableFloatStateOf(0f) }
-    var distance by rememberSaveable { mutableFloatStateOf(2.6f) }
+    // Target-aware camera orientation: 0° for anterior (chest/abs/quads), 180° for posterior (back/glutes/hams)
+    val defaultRotY = remember(highlightedRegions, selectedRegion) {
+        if (isPosteriorOriented(highlightedRegions, selectedRegion)) 180f else 0f
+    }
+
+    var rotX by remember(highlightedRegions, selectedRegion) { mutableFloatStateOf(0f) }
+    var rotY by remember(highlightedRegions, selectedRegion) { mutableFloatStateOf(defaultRotY) }
+    var distance by remember(highlightedRegions, selectedRegion) { mutableFloatStateOf(DEFAULT_CAMERA_DISTANCE) }
 
     LaunchedEffect(selectedRegion, highlightedRegions) {
-        renderer?.selectedRegion = selectedRegion
-        renderer?.highlightedRegions = highlightedRegions
+        renderer?.let { r ->
+            r.selectedRegion = selectedRegion
+            r.highlightedRegions = highlightedRegions
+            r.rotationX = rotX
+            r.rotationY = rotY
+            r.cameraDistance = distance
+            r.panY = DEFAULT_PAN_Y
+        }
         glView?.requestRender()
     }
 
@@ -62,7 +104,7 @@ fun MuscleMap3DView(
 
     Box(
         modifier = modifier
-            .pointerInput(Unit) {
+            .pointerInput(highlightedRegions, selectedRegion) {
                 detectTransformGestures { _, pan, zoom, _ ->
                     // Drag rotation
                     rotY += pan.x * 0.5f
@@ -89,6 +131,7 @@ fun MuscleMap3DView(
                         it.rotationX = rotX
                         it.rotationY = rotY
                         it.cameraDistance = distance
+                        it.panY = DEFAULT_PAN_Y
                         it.selectedRegion = selectedRegion
                         it.highlightedRegions = highlightedRegions
                     }
