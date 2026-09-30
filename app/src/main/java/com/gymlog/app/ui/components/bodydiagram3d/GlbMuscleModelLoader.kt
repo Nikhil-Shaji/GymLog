@@ -18,10 +18,31 @@ data class MuscleMesh(
     val isIndexInt: Boolean
 )
 
+data class SingleBodyMesh(
+    val vertexBuffer: FloatBuffer,
+    val normalBuffer: FloatBuffer?,
+    val indexBuffer: Buffer,
+    val indexCount: Int,
+    val isIndexInt: Boolean
+)
+
 object GlbMuscleModelLoader {
 
     @Volatile
     private var cachedMeshes: List<MuscleMesh>? = null
+
+    @Volatile
+    private var cachedBaseBodyMesh: SingleBodyMesh? = null
+
+    @Synchronized
+    fun loadBaseBodyMesh(context: Context, assetPath: String = "models/human_body_base.glb"): SingleBodyMesh {
+        cachedBaseBodyMesh?.let { return it }
+        val loaded = context.assets.open(assetPath).use { stream ->
+            parseSingleMeshGlb(stream)
+        }
+        cachedBaseBodyMesh = loaded
+        return loaded
+    }
 
     @Synchronized
     fun loadModel(context: Context, assetPath: String = "models/human_muscles_17_regions.glb"): List<MuscleMesh> {
@@ -98,6 +119,59 @@ object GlbMuscleModelLoader {
         }
 
         return result
+    }
+
+    fun parseSingleMeshGlb(inputStream: InputStream): SingleBodyMesh {
+        val bytes = inputStream.readBytes()
+        val byteBuffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+
+        // Header (12 bytes)
+        val magic = byteBuffer.int
+        if (magic != 0x46546C67) {
+            throw IllegalArgumentException("Invalid GLB header magic: 0x${Integer.toHexString(magic)}")
+        }
+        val version = byteBuffer.int
+        val totalLength = byteBuffer.int
+
+        // Chunk 0: JSON
+        val chunk0Length = byteBuffer.int
+        val chunk0Type = byteBuffer.int
+        val jsonBytes = ByteArray(chunk0Length)
+        byteBuffer.get(jsonBytes)
+        val jsonStr = String(jsonBytes, Charsets.UTF_8)
+        val rootJson = JSONObject(jsonStr)
+
+        // Chunk 1: BIN
+        val chunk1Length = byteBuffer.int
+        val chunk1Type = byteBuffer.int
+        val binOffset = byteBuffer.position()
+
+        val bufferViewsJson = rootJson.getJSONArray("bufferViews")
+        val accessorsJson = rootJson.getJSONArray("accessors")
+        val meshesJson = rootJson.getJSONArray("meshes")
+
+        val meshObj = meshesJson.getJSONObject(0)
+        val prim = meshObj.getJSONArray("primitives").getJSONObject(0)
+        val attrs = prim.getJSONObject("attributes")
+
+        val posAccIdx = attrs.getInt("POSITION")
+        val normAccIdx = if (attrs.has("NORMAL")) attrs.getInt("NORMAL") else -1
+        val idxAccIdx = prim.getInt("indices")
+
+        val (vBuffer, vCount) = readFloatAccessor(bytes, binOffset, accessorsJson, bufferViewsJson, posAccIdx)
+        val nBuffer = if (normAccIdx >= 0) {
+            readFloatAccessor(bytes, binOffset, accessorsJson, bufferViewsJson, normAccIdx).first
+        } else null
+
+        val (iBuffer, iCount, isInt) = readIndexAccessor(bytes, binOffset, accessorsJson, bufferViewsJson, idxAccIdx)
+
+        return SingleBodyMesh(
+            vertexBuffer = vBuffer,
+            normalBuffer = nBuffer,
+            indexBuffer = iBuffer,
+            indexCount = iCount,
+            isIndexInt = isInt
+        )
     }
 
     private fun readFloatAccessor(

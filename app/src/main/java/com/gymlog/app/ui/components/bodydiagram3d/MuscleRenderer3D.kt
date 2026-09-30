@@ -22,13 +22,14 @@ class MuscleRenderer3D(
 
     var rotationX: Float = 0f
     var rotationY: Float = 0f
-    var cameraDistance: Float = 2.6f
-    var panY: Float = 0f
+    var cameraDistance: Float = 2.60f
+    var panY: Float = 0.0f
 
     var selectedRegion: MuscleRegion? = null
     var highlightedRegions: Map<MuscleRegion, MuscleRole> = emptyMap()
 
-    private var meshes: List<MuscleMesh> = emptyList()
+    // STAGE 1: Single continuous humanoid base mesh (watertight, smooth mannequin)
+    private var baseBodyMesh: SingleBodyMesh? = null
     private var program: Int = 0
 
     // Matrix storage
@@ -44,25 +45,25 @@ class MuscleRenderer3D(
     private var uMvpMatrixLoc = 0
     private var uMvMatrixLoc = 0
     private var uColorLoc = 0
-    private var uLightPosLoc = 0
+    private var uKeyLightDirLoc = 0
+    private var uFillLightDirLoc = 0
 
     // FPS measurement
     private var frameCount = 0
     private var lastFpsTimestamp = 0L
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        // Deep background matching app dark mode (#121212)
+        // Dark background matching app dark theme (#121212)
         GLES20.glClearColor(0.07f, 0.07f, 0.07f, 1.0f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glDepthFunc(GLES20.GL_LEQUAL)
-        GLES20.glEnable(GLES20.GL_CULL_FACE)
-        GLES20.glCullFace(GLES20.GL_BACK)
+        GLES20.glDisable(GLES20.GL_CULL_FACE)
 
         initShaders()
 
-        // Load 3D model meshes
+        // Load the single continuous CC0 humanoid base mesh
         try {
-            meshes = GlbMuscleModelLoader.loadModel(context)
+            baseBodyMesh = GlbMuscleModelLoader.loadBaseBodyMesh(context)
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -80,9 +81,10 @@ class MuscleRenderer3D(
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
-        if (program == 0 || meshes.isEmpty()) return
+        val mesh = baseBodyMesh ?: return
+        if (program == 0) return
 
-        // Set camera position
+        // Set camera position (framing full figure head-to-toe with panY = 0.0f)
         Matrix.setLookAtM(
             viewMatrix, 0,
             0f, panY, cameraDistance,
@@ -104,31 +106,29 @@ class MuscleRenderer3D(
         GLES20.glUniformMatrix4fv(uMvpMatrixLoc, 1, false, mvpMatrix, 0)
         GLES20.glUniformMatrix4fv(uMvMatrixLoc, 1, false, mvMatrix, 0)
 
-        // Light position in eye/camera space (slightly upper-right-front)
-        GLES20.glUniform3f(uLightPosLoc, 1.0f, 2.0f, 3.0f)
+        // 3-Point Studio Lighting vectors in eye space (normalized)
+        GLES20.glUniform3f(uKeyLightDirLoc, 0.368f, 0.613f, 0.700f)
+        GLES20.glUniform3f(uFillLightDirLoc, -0.743f, -0.297f, 0.594f)
 
-        // Render each of the 17 muscle regions
-        for (mesh in meshes) {
-            val color = resolveMuscleColor(mesh.region)
-            GLES20.glUniform4f(uColorLoc, color[0], color[1], color[2], color[3])
+        // STAGE 1: Render unshaded/unhighlighted smooth mannequin base mesh in clean slate tone
+        GLES20.glUniform4f(uColorLoc, 0.48f, 0.50f, 0.54f, 1.0f)
 
-            // Position attribute
-            mesh.vertexBuffer.position(0)
-            GLES20.glEnableVertexAttribArray(aPositionLoc)
-            GLES20.glVertexAttribPointer(aPositionLoc, 3, GLES20.GL_FLOAT, false, 0, mesh.vertexBuffer)
+        // Position attribute
+        mesh.vertexBuffer.position(0)
+        GLES20.glEnableVertexAttribArray(aPositionLoc)
+        GLES20.glVertexAttribPointer(aPositionLoc, 3, GLES20.GL_FLOAT, false, 0, mesh.vertexBuffer)
 
-            // Normal attribute
-            if (mesh.normalBuffer != null && aNormalLoc >= 0) {
-                mesh.normalBuffer.position(0)
-                GLES20.glEnableVertexAttribArray(aNormalLoc)
-                GLES20.glVertexAttribPointer(aNormalLoc, 3, GLES20.GL_FLOAT, false, 0, mesh.normalBuffer)
-            }
-
-            // Draw elements
-            mesh.indexBuffer.position(0)
-            val indexType = if (mesh.isIndexInt) GLES20.GL_UNSIGNED_INT else GLES20.GL_UNSIGNED_SHORT
-            GLES20.glDrawElements(GLES20.GL_TRIANGLES, mesh.indexCount, indexType, mesh.indexBuffer)
+        // Normal attribute
+        if (mesh.normalBuffer != null && aNormalLoc >= 0) {
+            mesh.normalBuffer.position(0)
+            GLES20.glEnableVertexAttribArray(aNormalLoc)
+            GLES20.glVertexAttribPointer(aNormalLoc, 3, GLES20.GL_FLOAT, false, 0, mesh.normalBuffer)
         }
+
+        // Draw single continuous mesh
+        mesh.indexBuffer.position(0)
+        val indexType = if (mesh.isIndexInt) GLES20.GL_UNSIGNED_INT else GLES20.GL_UNSIGNED_SHORT
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, mesh.indexCount, indexType, mesh.indexBuffer)
 
         GLES20.glDisableVertexAttribArray(aPositionLoc)
         if (aNormalLoc >= 0) GLES20.glDisableVertexAttribArray(aNormalLoc)
@@ -145,24 +145,6 @@ class MuscleRenderer3D(
         }
     }
 
-    private fun resolveMuscleColor(region: MuscleRegion): FloatArray {
-        // 1. Tapped / selected region
-        if (selectedRegion == region) {
-            return floatArrayOf(0.0f, 0.48f, 1.0f, 1.0f) // Vibrant Apple blue
-        }
-
-        // 2. Active exercise / routine role
-        val role = highlightedRegions[region]
-        if (role == MuscleRole.PRIMARY) {
-            return floatArrayOf(0.92f, 0.22f, 0.24f, 1.0f) // Crimson Red
-        } else if (role == MuscleRole.SECONDARY) {
-            return floatArrayOf(1.0f, 0.70f, 0.12f, 1.0f) // Amber Gold
-        }
-
-        // 3. Neutral muscle body (sleek dark slate gray)
-        return floatArrayOf(0.38f, 0.38f, 0.42f, 1.0f)
-    }
-
     private fun initShaders() {
         val vertexShaderCode = """
             uniform mat4 u_MVPMatrix;
@@ -174,7 +156,6 @@ class MuscleRenderer3D(
             
             void main() {
                 v_Position = vec3(u_MVMatrix * a_Position);
-                // Simple normal transformation
                 v_Normal = normalize(vec3(u_MVMatrix * vec4(a_Normal, 0.0)));
                 gl_Position = u_MVPMatrix * a_Position;
             }
@@ -183,26 +164,40 @@ class MuscleRenderer3D(
         val fragmentShaderCode = """
             precision mediump float;
             uniform vec4 u_Color;
-            uniform vec3 u_LightPos;
+            uniform vec3 u_KeyLightDir;
+            uniform vec3 u_FillLightDir;
             varying vec3 v_Normal;
             varying vec3 v_Position;
             
             void main() {
-                vec3 lightDir = normalize(u_LightPos - v_Position);
                 vec3 normal = normalize(v_Normal);
+                if (!gl_FrontFacing) {
+                    normal = -normal;
+                }
                 
-                // Diffuse
-                float diffuse = max(dot(normal, lightDir), 0.0);
-                
-                // Specular
                 vec3 viewDir = normalize(-v_Position);
-                vec3 reflectDir = reflect(-lightDir, normal);
-                float spec = pow(max(dot(viewDir, reflectDir), 0.0), 16.0);
                 
-                // Ambient
-                vec3 ambient = 0.35 * u_Color.rgb;
-                vec3 finalColor = ambient + (diffuse * 0.65 * u_Color.rgb) + (spec * 0.25 * vec3(1.0));
+                // 1. Key Light (upper-right-front)
+                float keyDiff = max(dot(normal, u_KeyLightDir), 0.0);
+                vec3 keyReflect = reflect(-u_KeyLightDir, normal);
+                float keySpec = pow(max(dot(viewDir, keyReflect), 0.0), 20.0);
                 
+                // 2. Fill Light (lower-left-front)
+                float fillDiff = max(dot(normal, u_FillLightDir), 0.0);
+                
+                // 3. Hemisphere Ambient
+                float hemi = 0.5 + 0.5 * normal.y;
+                vec3 ambient = (0.24 + 0.16 * hemi) * u_Color.rgb;
+                
+                // 4. Fresnel Rim Lighting
+                float NdotV = max(dot(normal, viewDir), 0.0);
+                float fresnel = pow(1.0 - NdotV, 2.5);
+                vec3 rim = fresnel * 0.22 * vec3(0.85, 0.90, 1.0);
+                
+                vec3 diffuse = (keyDiff * 0.60 + fillDiff * 0.22) * u_Color.rgb;
+                vec3 specular = (keySpec * 0.20) * vec3(1.0);
+                
+                vec3 finalColor = ambient + diffuse + specular + rim;
                 gl_FragColor = vec4(finalColor, u_Color.a);
             }
         """.trimIndent()
@@ -221,7 +216,8 @@ class MuscleRenderer3D(
         uMvpMatrixLoc = GLES20.glGetUniformLocation(program, "u_MVPMatrix")
         uMvMatrixLoc = GLES20.glGetUniformLocation(program, "u_MVMatrix")
         uColorLoc = GLES20.glGetUniformLocation(program, "u_Color")
-        uLightPosLoc = GLES20.glGetUniformLocation(program, "u_LightPos")
+        uKeyLightDirLoc = GLES20.glGetUniformLocation(program, "u_KeyLightDir")
+        uFillLightDirLoc = GLES20.glGetUniformLocation(program, "u_FillLightDir")
     }
 
     private fun loadShader(type: Int, shaderCode: String): Int {
